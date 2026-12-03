@@ -72,11 +72,28 @@ const answered=a=>(a||[]).filter(x=>Array.isArray(x)?x.length:x>=0).length;
 function rememberId(){try{const o=lastId();['email','name','batch'].forEach(k=>{if(ID[k])o[k]=ID[k]});localStorage.setItem('pe_id',JSON.stringify(o))}catch(e){}}
 function lastId(){try{return JSON.parse(localStorage.getItem('pe_id')||'{}')}catch(e){return {}}}
 
-/* Daftar peserta selalu diambil terbaru dari sheet Onboarding */
+/* Daftar peserta: tampil langsung dari simpanan di perangkat, lalu diperbarui diam-diam dari sheet Onboarding */
+let PEOPLE_REQ=null;
+function fetchPeople(){
+ if(!PEOPLE_REQ)PEOPLE_REQ=apiBg('getPeopleData').then(r=>{PEOPLE_REQ=null;const ch=JSON.stringify(r)!==JSON.stringify(FP);FP=r;setLS('pe_people',r);if(ch)refreshPeopleSelects();return r},e=>{PEOPLE_REQ=null;throw e});
+ return PEOPLE_REQ;
+}
 async function withPeople(cb){
- $('app').innerHTML='<div class="c">Memuat...</div>';
- try{FP=await api('getPeopleData');cb()}
- catch(e){if(FP){cb();return}$('app').innerHTML=errBox(e.message)}
+ if(!FP)FP=getLS('pe_people');
+ if(FP){cb();fetchPeople().catch(()=>{});return}
+ $('app').innerHTML='<div class="c">Memuat daftar peserta...</div>';
+ try{await fetchPeople();cb()}
+ catch(e){$('app').innerHTML=errBox(e.message)}
+}
+function fillSel(id,arr){
+ const s=$(id);if(!s)return;const v=s.value,ph=s.options[0]?s.options[0].text:'';
+ s.innerHTML=`<option value="">${esc(ph)}</option>`+arr.map(x=>`<option>${esc(x)}</option>`).join('');
+ if(arr.indexOf(v)>=0)s.value=v;
+}
+function refreshPeopleSelects(){
+ if(!FP)return;
+ ['an','fn'].forEach(id=>fillSel(id,FP.people.map(p=>p.name)));
+ ['ab','fb'].forEach(id=>fillSel(id,FP.batches));
 }
 
 /* ===== ABSENSI ===== */
@@ -365,4 +382,5 @@ async function sendFb(){
 }
 window.addEventListener('beforeunload',e=>{if(SENDING){e.preventDefault();e.returnValue=''}});
 landing();
+fetchPeople().catch(()=>{}); // ambil daftar nama sejak awal (sekaligus "membangunkan" Apps Script)
 </script></body></html>
