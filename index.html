@@ -305,8 +305,10 @@ function result(r){
  clearDraft();ATT={attempt:r.attempt,sid:''};
  let msg='';
  if(r.post){
-  if(r.passed) msg=`<div class="okmsg">Selamat, Anda lulus Post Test.</div>`;
-  else if(r.canRetry) msg=`<div class="warn">Nilai Anda di bawah ${r.pass}. Anda masih memiliki ${r.left} kesempatan untuk mengulang.</div><button onclick="retry()">Ulangi Tes</button>`;
+  const again=r.canRetry?`<button onclick="if(confirm('Ulangi Post Test? Kesempatan tersisa: ${r.left}x'))retry()">Ulangi Tes</button>`:'';
+  if(r.passed) msg=`<div class="okmsg">Selamat, Anda lulus Post Test (KKM ${r.pass}).</div>`+
+   (r.canRetry?`<div class="hint">Anda masih boleh mengulang ${r.left}x lagi jika ingin memperbaiki nilai.</div>${again}`:'');
+  else if(r.canRetry) msg=`<div class="warn">Nilai Anda di bawah ${r.pass}. Anda masih memiliki ${r.left} kesempatan untuk mengulang.</div>${again}`;
   else msg=`<div class="warn">Nilai Anda di bawah ${r.pass} dan kesempatan mengulang sudah habis.</div>`;
  }
  const att=r.post&&r.attempt>1?` | Percobaan ke-${r.attempt}`:'';
