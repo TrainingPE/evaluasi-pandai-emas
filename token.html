@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Trainer - Pandai Emas</title>
+<style>
+body{font-family:Arial,sans-serif;background:#F5F2EA;margin:0;color:#24211B}
+.w{max-width:720px;margin:auto;padding:16px}
+.c{background:#fff;border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:0 3px 10px #00000012;border:1px solid #E8E0D0;border-top:3px solid #C5A15B}
+.hero{background:linear-gradient(135deg,#151515,#29251E);color:#F5F2EA;border:1px solid #A9894D}
+h1{font-size:22px;margin:0 0 8px;color:#D9BA78}h2{font-size:17px;margin:0 0 10px;color:#A9894D}
+input{width:100%;padding:10px;border:1px solid #D8CCB5;border-radius:8px;font-size:16px;box-sizing:border-box}
+button{background:#B99753;color:#171510;border:0;padding:11px 18px;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;margin:6px 8px 0 0}
+button:hover{background:#D0B477}button.g{background:#39352D;color:#F5F2EA}button.r{background:#DC2626;color:#fff}
+button:disabled{opacity:.5}
+.code{font-size:46px;font-weight:bold;letter-spacing:10px;text-align:center;padding:14px;margin:8px 0;border:2px dashed #C5A15B;border-radius:12px;background:#FBF7EE;font-family:'Courier New',monospace;user-select:all}
+.off{font-size:16px;letter-spacing:0;color:#9A8F7A;font-family:Arial}
+.info{text-align:center;color:#6B5F48;font-size:14px}
+.on{color:#16A34A;font-weight:bold}.exp{color:#DC2626;font-weight:bold}
+.err{color:#DC2626;margin:8px 0}.ok{color:#16A34A;margin:6px 0;font-size:14px}
+a{color:#9A783A;font-weight:bold;margin-right:10px}
+</style></head><body><div class="w" id="app"></div>
+<script src="config.js"></script>
+<script>
+const BASE=new URL('./',location.href).href;
+let PIN='',DATA=null,TIMER=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const hhmm=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+
+function login(msg){
+ $('app').innerHTML=`<div class="c hero"><h1>Token Trainer</h1>Halaman khusus trainer untuk membuka tes Day 1 dan Day 2.</div>
+ <div class="c"><label><b>PIN Trainer</b></label><input id="pin" type="password" inputmode="numeric" placeholder="Masukkan PIN">
+ <div class="err" id="err">${esc(msg||'')}</div><button id="lb" onclick="doLogin()">Masuk</button></div>
+ <a href="index.html">← Form Peserta</a><a href="analisis.html">Analisis</a>`;
+ $('pin').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('pin').focus();
+}
+function doLogin(){
+ PIN=$('pin').value.trim();if(!PIN)return;
+ $('lb').disabled=true;$('err').textContent='Memeriksa...';
+ call('getTokens',[]);
+}
+async function call(fn,args,btn){
+ if(btn)btn.disabled=true;
+ try{const r=await api(fn,PIN,...args);DATA=r;DATA.skew=Date.now()-r.now;render()}
+ catch(e){if(/PIN/.test(e.message)){PIN='';login(e.message)}else{alert(e.message);if(btn)btn.disabled=false}}
+}
+function gen(d,btn){
+ const cur=DATA.days.find(x=>x.day===d);
+ if(cur.active&&!confirm('Token lama untuk Day '+d+' akan langsung tidak berlaku. Peserta yang sudah masuk tetap bisa menyelesaikan tes. Lanjut generate token baru?'))return;
+ call('generateToken',[d],btn);
+}
+function stop(d,btn){
+ if(!confirm('Tutup token Day '+d+'? Peserta baru tidak bisa masuk sampai token baru di-generate.'))return;
+ call('stopToken',[d],btn);
+}
+function copy(d){
+ const x=DATA.days.find(y=>y.day===d);
+ const txt=`Token ${x.title}: ${x.code}\nBuka: ${BASE}\nBerlaku sampai pukul ${hhmm(x.exp-DATA.skew)} WIB`;
+ const done=()=>{$('cp'+d).textContent='Tersalin ✔';setTimeout(()=>{const b=$('cp'+d);if(b)b.textContent='Salin Pesan'},2000)};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,()=>fallback(txt,done))}else fallback(txt,done);
+}
+function fallback(txt,done){
+ const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();
+ try{document.execCommand('copy');done()}catch(e){prompt('Salin teks ini:',txt)}
+ t.remove();
+}
+function render(){
+ const now=Date.now()-DATA.skew;
+ $('app').innerHTML=`<div class="c hero"><h1>Token Trainer</h1>Generate token, lalu bagikan ke peserta di kelas. Token berlaku ${DATA.hours} jam atau sampai Anda generate ulang.</div>`+
+ DATA.days.map(x=>{
+  const live=x.active&&x.exp>now, mins=live?Math.ceil((x.exp-now)/60000):0;
+  return `<div class="c"><h2>${esc(x.title)}</h2>
+  ${live?`<div class="code">${esc(x.code)}</div>
+   <div class="info"><span class="on">● Aktif</span> — berlaku sampai pukul ${hhmm(x.exp-DATA.skew)} (sisa ${mins} menit)</div>`
+  :`<div class="code off">Belum ada token aktif</div><div class="info"><span class="exp">● Tertutup</span> — peserta belum bisa mengerjakan tes</div>`}
+  <div style="text-align:center"><button onclick="gen(${x.day},this)">${live?'Generate Token Baru':'Generate Token'}</button>
+  ${live?`<button class="g" id="cp${x.day}" onclick="copy(${x.day})">Salin Pesan</button><button class="r" onclick="stop(${x.day},this)">Tutup Token</button>`:''}</div></div>`;
+ }).join('')+
+ `<button class="g" onclick="call('getTokens',[],this)">Refresh</button>
+ <a href="index.html">← Form Peserta</a><a href="analisis.html">Analisis</a>`;
+ clearInterval(TIMER);TIMER=setInterval(()=>{if(DATA)render()},30000);
+}
+login();
+</script></body></html>

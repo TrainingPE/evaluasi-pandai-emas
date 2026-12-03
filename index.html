@@ -1,0 +1,368 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluasi Pelatihan Pandai Emas</title>
+<style>
+body{font-family:Arial,sans-serif;background:#F5F2EA;margin:0;color:#24211B}
+.w{max-width:780px;margin:auto;padding:16px}
+.c{background:#FFFFFF;border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:0 3px 10px #00000012;border:1px solid #E8E0D0;border-top:3px solid #C5A15B}
+.hero{background:linear-gradient(135deg,#151515,#29251E);color:#F5F2EA;border:1px solid #A9894D;border-top:3px solid #C5A15B}
+.hero h1{color:#D9BA78}
+h1{font-size:22px;margin:0 0 8px;color:#A9894D}
+label.l{font-weight:bold;display:block;margin:12px 0 4px;color:#38342B}
+input,select{width:100%;padding:10px;border:1px solid #D8CCB5;border-radius:8px;font-size:15px;box-sizing:border-box;background:#FFFEFB;color:#24211B}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#B99753;box-shadow:0 0 0 2px #C5A15B22}
+button{background:#B99753;color:#171510;border:0;padding:12px 22px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:8px;margin-bottom:6px}
+button:hover{background:#D0B477}
+button.g{background:#39352D;color:#F5F2EA}
+button.g:hover{background:#514A3D}
+button:disabled{opacity:.5}
+.card{border-radius:12px;padding:24px;margin-bottom:14px;cursor:pointer;font-size:18px;font-weight:bold;color:#E8D4A5;background:linear-gradient(135deg,#191919,#302A20);border:1px solid #B99753;box-shadow:0 3px 10px #00000018;transition:.2s}
+.card:hover{transform:translateY(-2px);background:linear-gradient(135deg,#29251E,#403522)}
+.opt{border:1px solid #DDD4C4;border-radius:8px;padding:12px;margin:8px 0;cursor:pointer;display:flex;gap:10px;background:#FFFEFB}
+.opt:hover{background:#F8F3E8}
+.opt.sel{border:2px solid #B99753;background:#F5EEDC;font-weight:bold}
+.opt.good{border-color:#16A34A;background:#DCFCE7}
+.opt.bad{border-color:#DC2626;background:#FEE2E2}
+.res .opt{cursor:default}
+.res .opt:hover{background:inherit}
+.res .opt.good:hover{background:#DCFCE7}
+.res .opt.bad:hover{background:#FEE2E2}
+.hint{color:#9A783A;font-size:13px;margin:4px 0}
+.q.miss{border:2px solid #DC2626}
+.err{color:#DC2626;margin:8px 0}
+.score{font-size:48px;font-weight:bold;color:#B99753}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;color:#fff}
+.t-ok{background:#16A34A}.t-no{background:#DC2626}
+.warn{color:#B45309;font-weight:bold;margin:12px 0}
+.okmsg{color:#16A34A;font-weight:bold;margin:12px 0}
+a{color:#9A783A;font-weight:bold}
+.rate{display:flex;gap:10px;margin:10px 0}
+.rt{flex:1;text-align:center;border:2px solid #DDD4C4;border-radius:10px;padding:10px;cursor:pointer;font-size:34px;background:#FFFEFB}
+.rt small{display:block;font-size:13px;margin-top:2px;color:#38342B}
+.rt:hover{background:#F8F3E8}
+.rt.on{border-color:#B99753;background:#F5EEDC;font-weight:bold}
+textarea{width:100%;padding:10px;border:1px solid #D8CCB5;border-radius:8px;font-size:15px;box-sizing:border-box;font-family:inherit;margin-top:6px}
+
+</style></head><body><div class="w" id="app">Memuat...</div>
+<script src="config.js"></script>
+<script>
+let DAY=0,D=null,ANS=[],ID={},ATT={attempt:1,sid:''},FP=null,TICKET='',SENDING=false;
+const TITLES={1:'Training SOP & Services Pandai Emas Day 1',2:'Training Service Excellence Pandai Emas Day 2'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const sel=(id,arr,ph,v)=>`<select id="${id}"><option value="">${ph}</option>${arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+const isPost=()=>String(ID.type).toLowerCase().indexOf('post')===0;
+const errBox=(msg,back)=>`<div class="c err">${esc(msg)}</div><button onclick="${back||'landing()'}">Kembali</button>`;
+
+/* ===== SIMPAN JAWABAN OTOMATIS DI PERANGKAT =====
+   Jawaban disimpan setiap kali peserta memilih opsi. Kalau HP mati / browser tertutup / sinyal putus,
+   saat dibuka lagi peserta bisa melanjutkan tanpa mengulang dari awal. */
+const DKEY=d=>'pe_draft_day'+d;
+const ticketAlive=t=>{const p=String(t||'').split('.');return p.length===3&&Number(p[1])>Date.now()+60000};
+function saveDraft(){
+ if(!DAY||!TICKET)return;
+ try{localStorage.setItem(DKEY(DAY),JSON.stringify({ticket:TICKET,ID:ID,ANS:ANS,ATT:ATT,n:D?D.questions.length:0,t:Date.now()}))}catch(e){}
+}
+function loadDraft(d){
+ try{const x=JSON.parse(localStorage.getItem(DKEY(d))||'null');if(x&&ticketAlive(x.ticket))return x;localStorage.removeItem(DKEY(d))}catch(e){}
+ return null;
+}
+function clearDraft(d){try{localStorage.removeItem(DKEY(d||DAY))}catch(e){}}
+const answered=a=>(a||[]).filter(x=>Array.isArray(x)?x.length:x>=0).length;
+function rememberId(){try{const o=lastId();['email','name','batch'].forEach(k=>{if(ID[k])o[k]=ID[k]});localStorage.setItem('pe_id',JSON.stringify(o))}catch(e){}}
+function lastId(){try{return JSON.parse(localStorage.getItem('pe_id')||'{}')}catch(e){return {}}}
+
+/* Daftar peserta selalu diambil terbaru dari sheet Onboarding */
+async function withPeople(cb){
+ $('app').innerHTML='<div class="c">Memuat...</div>';
+ try{FP=await api('getPeopleData');cb()}
+ catch(e){if(FP){cb();return}$('app').innerHTML=errBox(e.message)}
+}
+
+/* ===== ABSENSI ===== */
+let AB={hari:0,status:''};
+function absen(){
+ $('app').innerHTML=`<div class="c hero"><h1>Absensi Kehadiran Peserta Training</h1>Silakan pilih hari training.</div>
+ <div class="card" onclick="absForm(1)">Kehadiran Training Hari 1</div>
+ <div class="card" onclick="absForm(2)">Kehadiran Training Hari 2</div>
+ <button class="g" onclick="landing()">Kembali</button>`;
+}
+function absForm(h){
+ AB={hari:h,status:''};
+ const L=lastId();
+ withPeople(()=>{
+  $('app').innerHTML=`<div class="c hero"><h1>Absensi Kehadiran Peserta Training</h1>Kehadiran Training Hari ${h}</div>
+  <div class="c"><label class="l">Nama Lengkap *</label>${sel('an',FP.people.map(p=>p.name),'Pilih nama',L.name)}
+  <label class="l">Batch *</label>${sel('ab',FP.batches,'Pilih batch',L.batch)}
+  <label class="l">Konfirmasi Kehadiran *</label>
+  <div class="opt" id="as0" onclick="absStatus('Hadir')"><span>Hadir</span></div>
+  <div class="opt" id="as1" onclick="absStatus('Berhalangan')"><span>Berhalangan</span></div>
+  ${h===2?`<div id="aphoto" style="display:none"><label class="l">Upload Foto Grooming dari Penugasan Sebelumnya *</label><input type="file" id="af" accept="image/*"><div class="hint">Format foto (JPG/PNG). Ukuran dikecilkan otomatis.</div></div>`:''}
+  <div class="err" id="err"></div><button class="g" onclick="absen()">Kembali</button><button id="abtn" onclick="sendAbs()">Kirim Absensi</button></div>`;
+  $('an').onchange=()=>{const p=FP.people.find(x=>x.name===$('an').value);if(p&&p.batch)$('ab').value=p.batch};
+  window.scrollTo(0,0);
+ });
+}
+function absStatus(s){
+ AB.status=s;
+ $('as0').classList.toggle('sel',s==='Hadir');
+ $('as1').classList.toggle('sel',s==='Berhalangan');
+ if(AB.hari===2)$('aphoto').style.display=s==='Hadir'?'block':'none';
+}
+function compress(file){return new Promise((res,rej)=>{
+ const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const s=Math.min(1,1280/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  res(c.toDataURL('image/jpeg',0.8).split(',')[1]);};
+ img.onerror=()=>rej(new Error('File harus berupa foto (JPG/PNG).'));
+ img.src=url;});}
+async function sendAbs(){
+ const name=$('an').value,batch=$('ab').value;
+ if(!name||!batch){$('err').textContent='Lengkapi nama dan batch.';return}
+ if(!AB.status){$('err').textContent='Pilih konfirmasi kehadiran.';return}
+ let photo=null;
+ $('abtn').disabled=true;
+ if(AB.hari===2&&AB.status==='Hadir'){
+  const f=$('af').files[0];
+  if(!f){$('err').textContent='Foto grooming wajib diupload.';$('abtn').disabled=false;return}
+  if(f.size>15*1024*1024){$('err').textContent='Ukuran foto maksimal 15 MB.';$('abtn').disabled=false;return}
+  $('err').textContent='Memproses foto...';
+  try{photo=await compress(f)}catch(e){$('err').textContent=e.message;$('abtn').disabled=false;return}
+ }
+ $('err').textContent='Mengirim...';
+ try{
+  const r=await api('submitAbsensi',{hari:AB.hari,name:name,batch:batch,status:AB.status,photo:photo});
+  ID.name=name;ID.batch=batch;rememberId();
+  $('app').innerHTML=`<div class="c"><h1>Absensi Tercatat ✅</h1>${esc(name)} | ${esc(batch)}<br>Training Hari ${r.hari}: <b>${esc(r.status)}</b><br><br><button onclick="landing()">Kembali ke Awal</button></div>`;
+  window.scrollTo(0,0);
+ }catch(e){$('err').textContent=e.message;$('abtn').disabled=false}
+}
+
+/* ===== MENU AWAL ===== */
+function landing(){
+ const d1=loadDraft(1),d2=loadDraft(2);
+ const badge=d=>d?' <span class="tag t-no">ada jawaban belum terkirim</span>':'';
+ $('app').innerHTML=`<div class="c hero"><h1>Evaluasi Pelatihan SOP & Service Excellence Pandai Emas</h1>
+ <p>Selamat datang pada Tes Evaluasi Pelatihan SOP & Service Excellence Pandai Emas.<br>Tes ini digunakan sebagai Pre-Test maupun Post Test untuk mengukur tingkat pemahaman peserta sebelum dan sesudah mengikuti pelatihan. Hasil tes akan digunakan sebagai bahan evaluasi efektivitas program pelatihan serta peningkatan kualitas pembelajaran.<br>Mohon mengisi identitas dengan benar dan menjawab setiap pertanyaan sesuai dengan pemahaman Anda.<br>Terima kasih atas partisipasi Anda. Selamat mengerjakan.</p><b>Silakan pilih menu:</b></div>
+ <div class="card" onclick="absen()">1. Absensi Kehadiran Peserta Training</div>
+ <div class="card" onclick="pick(1)">2. ${TITLES[1]}${badge(d1)}</div>
+ <div class="card" onclick="pick(2)">3. ${TITLES[2]}${badge(d2)}</div>
+ <div class="card" onclick="feedback()">4. Evaluasi Onboard & Feedback Training</div>
+ <a href="https://s.id/BukuOJTPandaiEmas" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">5. Handbook OJT Gold Advisor</div></a>
+ <a href="https://docs.google.com/document/d/1YxjmhE2z7wyZViM8fpuqWZ_LNj8DEg8N7YI1v-LMZps/edit?usp=sharing" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">6. Handbook OJT Branch Manager</div></a>
+ <a href="analisis.html">Lihat Analisis</a>`;
+ window.scrollTo(0,0);
+}
+
+/* ===== TES DAY 1 / DAY 2 ===== */
+function pick(d){
+ DAY=d;D=null;TICKET='';ID={};ATT={attempt:1,sid:''};
+ const dr=loadDraft(d);
+ if(dr){
+  $('app').innerHTML=`<div class="c hero"><h1>${esc(TITLES[d])}</h1>Ada jawaban yang belum terkirim di perangkat ini.</div>
+  <div class="c">${dr.ID&&dr.ID.name?`Atas nama: <b>${esc(dr.ID.name)}</b> (${esc(dr.ID.type||'-')})<br>`:''}
+  Sudah dijawab: <b>${answered(dr.ANS)}${dr.n?' dari '+dr.n:''} soal</b><br><br>
+  <div class="err" id="err"></div>
+  <button id="rbtn" onclick="resume()">Lanjutkan Jawaban</button><button class="g" onclick="if(confirm('Hapus jawaban yang tersimpan dan mulai dari awal?')){clearDraft(${d});pick(${d})}">Mulai dari Awal</button>
+  <br><button class="g" onclick="landing()">Kembali</button></div>`;
+  return;
+ }
+ tokenScreen();
+}
+function tokenScreen(){
+ $('app').innerHTML=`<div class="c hero"><h1>${esc(TITLES[DAY])}</h1>Masukkan token yang dibagikan trainer untuk memulai tes.</div>
+ <div class="c"><label class="l">Token Tes *</label>
+ <input id="tok" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Contoh: K7MP2Q" style="text-transform:uppercase;letter-spacing:6px;font-size:24px;text-align:center;font-weight:bold">
+ <div class="hint">Token terdiri dari 6 karakter (huruf dan angka).</div>
+ <div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="tbtn" onclick="enterToken()">Masuk</button></div>`;
+ $('tok').onkeydown=e=>{if(e.key==='Enter')enterToken()};
+ $('tok').focus();window.scrollTo(0,0);
+}
+async function enterToken(){
+ const t=$('tok').value.replace(/\s+/g,'').toUpperCase();
+ if(t.length!==6){$('err').textContent='Token terdiri dari 6 karakter.';return}
+ $('tbtn').disabled=true;$('err').textContent='Memeriksa token...';
+ try{
+  D=await api('getFormData',DAY,t);TICKET=D.ticket;
+  ANS=D.questions.map(q=>q.multi?[]:-1);
+  const L=lastId();ID={email:L.email||'',name:L.name||'',batch:L.batch||''};
+  saveDraft();guide();
+ }catch(e){$('err').textContent=e.message;$('tbtn').disabled=false}
+}
+async function resume(){
+ const dr=loadDraft(DAY);if(!dr){tokenScreen();return}
+ $('rbtn').disabled=true;$('err').textContent='Memuat soal...';
+ try{
+  D=await api('resumeForm',DAY,dr.ticket);TICKET=dr.ticket;
+  ID=dr.ID||{};ATT=dr.ATT||{attempt:1,sid:''};
+  const ok=Array.isArray(dr.ANS)&&dr.ANS.length===D.questions.length&&dr.ANS.every((a,i)=>Array.isArray(a)===!!D.questions[i].multi);
+  ANS=ok?dr.ANS:D.questions.map(q=>q.multi?[]:-1);
+  if(!ok)alert('Soal sudah diperbarui trainer, jawaban sebelumnya tidak bisa dipakai. Silakan jawab ulang.');
+  saveDraft();
+  if(ID.name&&ID.batch&&ID.type)questions();else identity();
+ }catch(e){
+  if(/sesi tes/i.test(e.message)){clearDraft(DAY);$('app').innerHTML=errBox(e.message,'tokenScreen()');}
+  else{$('err').textContent=e.message;$('rbtn').disabled=false}
+ }
+}
+function guide(){
+ $('app').innerHTML=`<div class="c"><h1>${esc(D.title)}</h1><b>Panduan</b><br>Jawablah setiap pertanyaan dengan memilih jawaban yang paling tepat.
+ <ul><li>Untuk Pre-Test, jawablah sesuai dengan pengetahuan yang Anda miliki sebelum mengikuti pelatihan.</li>
+ <li>Untuk Post Test, jawablah berdasarkan materi yang telah dipelajari selama pelatihan.</li>
+ <li>Jawaban tersimpan otomatis di perangkat ini. Jika HP mati atau sinyal putus, buka lagi link ini dan pilih <b>Lanjutkan Jawaban</b>.</li></ul>
+ Pastikan seluruh pertanyaan telah dijawab sebelum mengirimkan formulir.<br><br>
+ <button class="g" onclick="landing()">Kembali</button><button onclick="identity()">Lanjut</button></div>`;
+ window.scrollTo(0,0);
+}
+function identity(){
+ $('app').innerHTML=`<div class="c"><h1>Data Diri</h1><b>${esc(D.title)}</b>
+ <label class="l">Email Address *</label><input id="email" type="email" placeholder="email@contoh.com" value="${esc(ID.email||'')}">
+ <label class="l">Nama Lengkap *</label>${sel('name',D.people.map(p=>p.name),'Pilih nama',ID.name)}
+ <label class="l">Batch *</label>${sel('batch',D.batches,'Pilih batch',ID.batch)}
+ <label class="l">Jenis Tes *</label>${sel('type',D.types,'Pilih jenis tes',ID.type)}
+ <div class="hint">Nama tidak ada di daftar? Hubungi trainer.</div>
+ <div class="err" id="err"></div>
+ <button class="g" onclick="guide()">Kembali</button><button id="nx" onclick="toQuestions()">Lanjut</button></div>`;
+ $('name').onchange=()=>{const p=D.people.find(x=>x.name===$('name').value);if(p&&p.batch)$('batch').value=p.batch};
+ window.scrollTo(0,0);
+}
+async function toQuestions(){
+ const prevType=ID.type,prevName=ID.name;
+ ID={email:$('email').value.trim(),name:$('name').value,batch:$('batch').value,type:$('type').value};
+ if(!/^\S+@\S+\.\S+$/.test(ID.email)){$('err').textContent='Email tidak valid.';return}
+ if(!ID.name||!ID.batch||!ID.type){$('err').textContent='Lengkapi semua data diri.';return}
+ if(prevType!==ID.type||prevName!==ID.name){ATT={attempt:1,sid:''}}
+ rememberId();
+ if(!isPost()){saveDraft();questions();return}
+ $('nx').disabled=true;$('err').textContent='Memeriksa data...';
+ try{
+  const r=await api('checkAttempt',DAY,ID.name,ID.type,TICKET);
+  if(!r.ok){$('err').textContent=r.msg;$('nx').disabled=false;return}
+  ATT={attempt:r.attempt,sid:ATT.sid||''};saveDraft();questions();
+ }catch(e){$('err').textContent=e.message;$('nx').disabled=false}
+}
+function isSel(i,j){return D.questions[i].multi?ANS[i].includes(j):ANS[i]===j}
+function mark(i,j){return D.questions[i].multi?(isSel(i,j)?'☑ ':'☐ '):''}
+function progress(){const p=$('prog');if(p)p.textContent=`Terjawab ${answered(ANS)} dari ${D.questions.length} soal · tersimpan otomatis ✓`}
+function questions(){
+ const att=isPost()&&ATT.attempt>1?` | Percobaan ke-${ATT.attempt}`:'';
+ $('app').innerHTML=`<div class="c hero"><h1>${esc(D.title)}</h1>Peserta: <b>${esc(ID.name)}</b> | ${esc(ID.batch)} | ${esc(ID.type)}${att}<div class="hint" id="prog" style="color:#D9BA78"></div></div>`+
+ D.questions.map((q,i)=>`<div class="c q" id="q${i}"><b>${i+1}. ${esc(q.q)}</b>${q.multi?'<div class="hint">Soal checklist: pilih semua jawaban yang benar.</div>':''}`+
+  q.opts.map((o,j)=>`<div class="opt ${isSel(i,j)?'sel':''}" onclick="choose(${i},${j})"><span>${mark(i,j)}${esc(o)}</span></div>`).join('')+`</div>`).join('')+
+ `<div class="err" id="err"></div><button class="g" onclick="identity()">Kembali</button><button id="btn" onclick="send()">Kirim</button>`;
+ progress();window.scrollTo(0,0);
+}
+function choose(i,j){
+ if(SENDING)return;
+ if(D.questions[i].multi){const k=ANS[i].indexOf(j);k>=0?ANS[i].splice(k,1):ANS[i].push(j)}else ANS[i]=j;
+ document.querySelectorAll('#q'+i+' .opt').forEach((el,k)=>{
+  el.classList.toggle('sel',isSel(i,k));
+  el.firstChild.textContent=mark(i,k)+D.questions[i].opts[k];
+ });
+ $('q'+i).classList.remove('miss');
+ saveDraft();progress();
+}
+const empty=i=>D.questions[i].multi?ANS[i].length===0:ANS[i]<0;
+async function send(){
+ if(SENDING)return;
+ let miss=-1;
+ document.querySelectorAll('.q').forEach((el,i)=>{const m=empty(i);if(m&&miss<0)miss=i;el.classList.toggle('miss',m)});
+ if(miss>=0){$('err').textContent='Masih ada pertanyaan yang belum dijawab (ditandai merah).';$('q'+miss).scrollIntoView({behavior:'smooth',block:'center'});return}
+ if(!ATT.sid){ATT.sid=newId();saveDraft()} // ID kiriman tetap sama saat kirim ulang -> tidak tercatat dobel
+ SENDING=true;$('btn').disabled=true;$('err').textContent='Mengirim jawaban, mohon tunggu dan jangan tutup halaman...';
+ try{
+  const r=await api('submitForm',{day:DAY,ticket:TICKET,sid:ATT.sid,email:ID.email,name:ID.name,batch:ID.batch,type:ID.type,answers:ANS});
+  SENDING=false;result(r);
+ }catch(e){
+  SENDING=false;$('err').textContent=e.message;$('btn').disabled=false;$('btn').textContent='Kirim Lagi';
+  if(/sesi tes/i.test(e.message)){clearDraft();}
+ }
+}
+function retry(){
+ ANS=D.questions.map(q=>q.multi?[]:-1);
+ ATT={attempt:ATT.attempt+1,sid:''};
+ saveDraft();questions();
+}
+function result(r){
+ clearDraft();ATT={attempt:r.attempt,sid:''};
+ let msg='';
+ if(r.post){
+  if(r.passed) msg=`<div class="okmsg">Selamat, Anda lulus Post Test.</div>`;
+  else if(r.canRetry) msg=`<div class="warn">Nilai Anda di bawah ${r.pass}. Anda masih memiliki ${r.left} kesempatan untuk mengulang.</div><button onclick="retry()">Ulangi Tes</button>`;
+  else msg=`<div class="warn">Nilai Anda di bawah ${r.pass} dan kesempatan mengulang sudah habis.</div>`;
+ }
+ const att=r.post&&r.attempt>1?` | Percobaan ke-${r.attempt}`:'';
+ let h=`<div class="c hero"><h1>Hasil Tes ✅ Tersimpan</h1>${esc(D.title)}<br>${esc(ID.name)} | ${esc(ID.batch)} | ${esc(ID.type)}${att}</div>
+ <div class="c" style="text-align:center"><div>Nilai Anda</div><div class="score">${r.score}</div>
+ <p><span class="tag t-ok">Benar: ${r.correct}</span> <span class="tag t-no">Salah: ${r.wrong}</span></p>${msg}</div>`;
+ h+=r.review.map(x=>`<div class="c res"><b>${x.no}. ${esc(x.q)}</b> <span class="tag ${x.ok?'t-ok':'t-no'}">${x.ok?'Benar':'Salah'}</span>`+
+  x.opts.map((o,j)=>{const p=x.pickedIdx.includes(j),good=x.okIdx.includes(j);
+   const cls=p?(good?'good':'bad'):'';
+   const note=p?(good?' ✔ (jawaban Anda, benar)':' ✘ (jawaban Anda, salah)'):'';
+   return `<div class="opt ${cls}"><span>${esc(o)}${note}</span></div>`}).join('')+
+  (x.multi&&!x.ok?'<div class="hint">Jawaban belum lengkap atau ada yang kurang tepat.</div>':'')+`</div>`).join('');
+ h+=`<button onclick="landing()">Kembali ke Awal</button><button class="g" onclick="feedback()">Isi Feedback Training</button>`;
+ $('app').innerHTML=h;window.scrollTo(0,0);
+}
+
+/* ===== FEEDBACK ===== */
+const RATE=[['Kurang','😞'],['Cukup','😊'],['Baik','😛']];
+const FBQ=[
+ {sec:'Materi Pelatihan',note:'Berikan respon sesuai dengan pemahaman kamu ketika melihat slide PPT dari trainer yaa'},
+ {t:'Apakah materi pelatihan tersaji dengan jelas dan mudah dipahami?',type:'rt'},
+ {t:'Menurut kamu adakah materi yang dirasa masih kurang dan perlu ditambahkan?',type:'t'},
+ {t:'Apakah studi kasus yang diberikan sudah mencakup kasus yang kamu inginkan?',type:'rt'},
+ {sec:'Evaluasi Fasilitator',note:'Berikan respon sebenarnya yang dilihat yaa..'},
+ {t:'Fasilitator menjelaskan materi dengan jelas?',type:'rt'},
+ {t:'Fasilitator memberikan kesempatan bertanya dan berdiskusi?',type:'rt'},
+ {t:'Fasilitator mampu menciptakan suasana belajar yang menyenangkan?',type:'rt'},
+ {sec:'Saran dan Pengembangan'},
+ {t:'Apakah ada saran dari kamu untuk meningkatkan training SOP & Service Excellence berikutnya?',type:'t',ph:'Feel free jika ada masukan, tidak dimasukkan ke hati kok dan ini murni untuk peningkatan program training ke depannya 😗'}
+];
+let FR={},FB_SID='';
+function feedback(){FR={};FB_SID=newId();withPeople(fbForm)}
+function fbForm(){
+ let n=0;const L=Object.assign(lastId(),ID.name?ID:{});
+ let h=`<div class="c hero"><h1>Evaluasi Onboard & Feedback Training</h1>Feel free jika ada masukan, tidak dimasukkan ke hati kok. Ini murni untuk peningkatan program training ke depannya 😗</div>
+ <div class="c"><label class="l">Email Address *</label><input id="fe" type="email" placeholder="email@contoh.com" value="${esc(L.email||'')}">
+ <label class="l">Nama Lengkap *</label>${sel('fn',FP.people.map(p=>p.name),'Pilih nama',L.name)}
+ <label class="l">Batch *</label>${sel('fb',FP.batches,'Pilih batch',L.batch)}</div>`;
+ FBQ.forEach((x,k)=>{
+  if(x.sec){h+=`<div class="c hero"><h1>${x.sec}</h1>${x.note||''}</div>`;n=0;return}
+  n++;
+  h+=`<div class="c q" id="fq${k}"><b>${n}. ${esc(x.t)}</b>`;
+  if(x.type.includes('r'))h+=`<div class="rate">`+RATE.map(r=>`<div class="rt" onclick="rate(${k},'${r[0]}')">${r[1]}<small>${r[0]}</small></div>`).join('')+`</div>`;
+  if(x.type.includes('t'))h+=`<textarea id="ft${k}" rows="3" placeholder="${esc(x.ph||(x.type==='rt'?'Tambahkan masukan yang kamu nilai yaa':'Tulis jawaban Anda (opsional)'))}"></textarea>`;
+  h+=`</div>`;
+ });
+ h+=`<div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="fbtn" onclick="sendFb()">Kirim Feedback</button>`;
+ $('app').innerHTML=h;window.scrollTo(0,0);
+ $('fn').onchange=()=>{const p=FP.people.find(x=>x.name===$('fn').value);if(p&&p.batch)$('fb').value=p.batch};
+}
+function rate(k,v){
+ FR[k]=v;
+ document.querySelectorAll('#fq'+k+' .rt').forEach((el,i)=>el.classList.toggle('on',RATE[i][0]===v));
+ $('fq'+k).classList.remove('miss');
+}
+async function sendFb(){
+ const email=$('fe').value.trim(),name=$('fn').value,batch=$('fb').value;
+ if(!/^\S+@\S+\.\S+$/.test(email)){$('err').textContent='Email tidak valid.';return}
+ if(!name||!batch){$('err').textContent='Lengkapi nama dan batch.';return}
+ let miss=false;const vals=[];
+ FBQ.forEach((x,k)=>{
+  if(!x.t)return;
+  if(x.type.includes('r')){if(!FR[k]){miss=true;$('fq'+k).classList.add('miss')}vals.push(FR[k]||'')}
+  if(x.type.includes('t'))vals.push($('ft'+k).value.trim());
+ });
+ if(miss){$('err').textContent='Masih ada penilaian yang belum dipilih.';return}
+ $('fbtn').disabled=true;$('err').textContent='Mengirim...';
+ try{
+  await api('submitFeedback',{sid:FB_SID,email:email,name:name,batch:batch,vals:vals});
+  $('app').innerHTML=`<div class="c"><h1>Terima kasih 🙏</h1>Feedback Anda sudah tersimpan dan akan dipakai untuk meningkatkan training berikutnya.<br><br><button onclick="landing()">Kembali ke Awal</button></div>`;
+  window.scrollTo(0,0);
+ }catch(e){$('err').textContent=e.message;$('fbtn').disabled=false;$('fbtn').textContent='Kirim Lagi'}
+}
+window.addEventListener('beforeunload',e=>{if(SENDING){e.preventDefault();e.returnValue=''}});
+landing();
+</script></body></html>

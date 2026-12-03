@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analisis Pelatihan - Pandai Emas</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#eaf2ff;color:#1e293b}
+.w{max-width:980px;margin:auto;padding:16px}
+.c{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 2px 6px #1e3a8a22;border-top:4px solid #3b82f6}
+.adm{background:#312e81}.adm .c{border-top-color:#7c3aed}.adm .top a{color:#fff}
+.top{margin-bottom:14px}
+a{color:#2563eb;font-weight:bold;margin-right:8px}
+select,input,button{padding:8px;border-radius:6px;border:1px solid #bfd3f7;font-size:14px}
+button{background:#2563eb;color:#fff;border:0;cursor:pointer}
+.bar{background:#e2e8f0;border-radius:4px;height:16px;margin:3px 0;position:relative}
+.bar i{display:block;height:100%;border-radius:4px;background:#0ea5e9}
+.bar span{position:absolute;left:6px;top:0;font-size:11px;line-height:16px;color:#000}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border-bottom:1px solid #dbe4f5;padding:6px;text-align:left;vertical-align:top}
+.kpi{display:flex;gap:12px;flex-wrap:wrap}
+.kpi div{flex:1;min-width:140px;background:#eef2ff;padding:12px;border-radius:8px}
+.kpi b{font-size:22px;display:block;color:#4f46e5}
+.ok{color:#16a34a;font-weight:bold}.wr{color:#dc2626}
+</style></head><body><div class="w">
+<div class="top"><a href="index.html">← Form</a><a href="token.html">🔑 Token Trainer</a>
+<select id="day" onchange="$('batch').value='';load()"><option value="1">Day 1</option><option value="2">Day 2</option></select>
+<select id="batch"><option value="">Semua Batch</option></select>
+<button onclick="load()">Tampilkan</button>
+<button onclick="admin()" style="background:#1f2937">Mode Admin</button></div>
+<div id="out"><div class="c">Memuat...</div></div></div>
+<script src="config.js"></script>
+<script>
+let PIN=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+$('day').value=new URLSearchParams(location.search).get('day')==='2'?'2':'1';
+load();
+function admin(){const p=prompt('PIN admin:');if(p){PIN=p;load()}}
+async function load(){
+ $('out').innerHTML='<div class="c">Memuat...</div>';
+ try{render(await api('getAnalysis',+$('day').value,$('batch').value,PIN))}
+ catch(e){$('out').innerHTML='<div class="c wr">'+esc(e.message)+'</div>';PIN=null}
+}
+const bar=v=>v===null?'<div class="bar"><span>-</span></div>':`<div class="bar"><i style="width:${v}%"></i><span>${v}%</span></div>`;
+function render(d){
+ const cur=$('batch').value;
+ $('batch').innerHTML='<option value="">Semua Batch</option>'+d.batches.map(b=>`<option ${b===cur?'selected':''}>${esc(b)}</option>`).join('');
+ document.body.className=d.admin?'adm':'';
+ let h=`<div class="c"><h2>${esc(d.title)} ${d.admin?'(Admin)':''}</h2><div class="kpi">
+  <div>Responden<b>${d.total}</b></div>
+  <div>Rata-rata Pre Test (${d.nPre})<b>${d.avgPre??'-'}</b></div>
+  <div>Rata-rata Post Test (${d.nPost})<b>${d.avgPost??'-'}</b></div></div></div>`;
+ h+=`<div class="c"><h3>Persentase Benar per Soal</h3><table><tr><th>No</th><th>Soal</th><th style="width:170px">Pre Test</th><th style="width:170px">Post Test</th><th style="width:170px">Keseluruhan</th></tr>`+
+  d.questions.map(q=>`<tr><td>${q.no}</td><td>${esc(q.q)}</td><td>${bar(q.pre)}</td><td>${bar(q.post)}</td><td>${bar(q.all)}</td></tr>`).join('')+`</table></div>`;
+ if(d.admin){
+  h+=`<div class="c"><h3>Distribusi Jawaban & Persentase Salah per Soal</h3>`+d.questions.map(q=>
+   `<p><b>${q.no}. ${esc(q.q)}</b><br>Salah: ${q.all===null?'-':(100-q.all).toFixed(1)+'%'}</p>`+
+   q.dist.map(o=>`<div>${o.ok?'<span class="ok">✔</span>':'<span class="wr">✘</span>'} ${esc(o.opt)} — ${o.n} org</div>`).join('')).join('')+`</div>`;
+  h+=`<div class="c"><h3>Detail per Peserta</h3><table><tr><th>Waktu</th><th>Nama</th><th>Batch</th><th>Tes</th><th>Skor</th><th>Soal yang Salah</th></tr>`+
+   d.people.map(p=>`<tr><td>${p.ts}</td><td>${esc(p.name)}</td><td>${esc(p.batch)}</td><td>${esc(p.type)}</td><td>${p.score}</td><td>${p.wrong.join(', ')||'-'}</td></tr>`).join('')+`</table></div>`;
+ }
+ $('out').innerHTML=h;
+}
+</script></body></html>
