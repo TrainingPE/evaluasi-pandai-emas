@@ -168,6 +168,7 @@ function landing(){
  <div class="card" onclick="feedback()">4. Evaluasi Onboard & Feedback Training</div>
  <a href="https://s.id/BukuOJTPandaiEmas" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">5. Handbook OJT Gold Advisor</div></a>
  <a href="https://docs.google.com/document/d/1YxjmhE2z7wyZViM8fpuqWZ_LNj8DEg8N7YI1v-LMZps/edit?usp=sharing" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">6. Handbook OJT Branch Manager</div></a>
+ <div class="card" onclick="roleplay()">7. Form Penilaian Roleplay <small style="font-weight:normal">(khusus trainer / penilai)</small></div>
  <a href="analisis.html">Lihat Analisis</a>`;
  window.scrollTo(0,0);
 }
@@ -323,6 +324,88 @@ function result(r){
   (x.multi&&!x.ok?'<div class="hint">Jawaban belum lengkap atau ada yang kurang tepat.</div>':'')+`</div>`).join('');
  h+=`<button onclick="landing()">Kembali ke Awal</button><button class="g" onclick="feedback()">Isi Feedback Training</button>`;
  $('app').innerHTML=h;window.scrollTo(0,0);
+}
+
+/* ===== PENILAIAN ROLEPLAY (diisi trainer / penilai) ===== */
+const RPK=[
+ {t:'K1 - Pembukaan & Penggalian Kebutuhan',d:['Salam/sapaan tidak sesuai SOP dan tidak menggali kebutuhan nasabah','Salam sesuai SOP, penggalian kebutuhan belum lengkap','Salam & sapaan sesuai SOP, menggali kebutuhan dengan pertanyaan yang tepat']},
+ {t:'K2 - Komunikasi, Transparansi & Edukasi',d:['Komunikasi kaku/kurang jelas, info harga/biaya/proses tidak disampaikan','Cukup jelas, sebagian info harga/biaya/proses disampaikan','Jelas, ramah, transparan soal harga/biaya/proses dan mengedukasi nasabah']},
+ {t:'K3 - Handling Keberatan & Pemberian Solusi',d:['Tidak menanggapi keberatan atau terkesan defensif','Menanggapi keberatan, solusi kurang tepat/lengkap','Berempati, menanggapi keberatan dengan tenang dan memberi solusi tepat']},
+ {t:'K4 - Soft Selling & Penutupan',d:['Tidak menawarkan produk dan penutupan tidak sesuai SOP','Menawarkan produk tetapi kurang halus/kurang relevan','Menawarkan produk relevan secara halus dan menutup layanan sesuai SOP']}
+];
+const RPL=['1 - Belum','2 - Cukup','3 - Sesuai'];
+let RP={pin:'',sc:[0,0,0,0],sk:'',sid:'',data:null};
+const rpKat=t=>t>=11?'Sangat Kompeten':t>=8?'Kompeten':t>=6?'Cukup Kompeten / Berkembang':'Belum Kompeten';
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+function roleplay(){
+ try{RP.pin=sessionStorage.getItem('pe_rp_pin')||''}catch(e){}
+ if(RP.pin){rpLoad();return}
+ $('app').innerHTML=`<div class="c hero"><h1>Form Penilaian Roleplay</h1>Diisi oleh trainer / penilai saat sesi role play.</div>
+ <div class="c"><label class="l">PIN Penilai *</label><input id="rpin" type="password" inputmode="numeric" placeholder="Masukkan PIN">
+ <div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="rpb" onclick="RP.pin=$('rpin').value.trim();if(RP.pin)rpLoad()">Masuk</button></div>`;
+ $('rpin').onkeydown=e=>{if(e.key==='Enter')$('rpb').click()};$('rpin').focus();
+}
+async function rpLoad(keep){
+ if($('rpb')){$('rpb').disabled=true;$('err').textContent='Memeriksa PIN...'}else $('app').innerHTML='<div class="c">Memuat...</div>';
+ try{
+  RP.data=await api('rpInit',RP.pin);
+  try{sessionStorage.setItem('pe_rp_pin',RP.pin)}catch(e){}
+  rpForm(keep);
+ }catch(e){
+  try{sessionStorage.removeItem('pe_rp_pin')}catch(x){}
+  RP.pin='';$('app').innerHTML=errBox(e.message,'roleplay()');
+ }
+}
+function rpForm(keep){
+ const k=keep||{};
+ RP.sc=[0,0,0,0];RP.sk=k.sk||'';RP.sid=newId();
+ const P=RP.data;
+ $('app').innerHTML=`<div class="c hero"><h1>Form Penilaian Roleplay</h1>Nilai setiap kriteria 1–3. Total maksimal 12.</div>
+ <div class="c"><label class="l">Nama Peserta *</label>${sel('rn',P.people.map(p=>p.name).concat(['Lainnya (ketik nama)']),'Pilih nama','')}
+ <input id="rnx" placeholder="Ketik nama lengkap peserta" style="display:none;margin-top:6px">
+ <label class="l">Batch *</label>${sel('rb',P.batches,'Pilih batch','')}
+ <input id="rbx" placeholder="Ketik batch, contoh: Batch 73" style="display:none;margin-top:6px">
+ <label class="l">Skenario *</label><div class="rate">${P.skenario.map(x=>`<div class="rt sk" data-v="${x}" onclick="rpSk('${x}')" style="font-size:22px">${x}</div>`).join('')}</div>
+ <label class="l">Cabang</label><input id="rc" value="${esc(k.cabang==null?'Training':k.cabang)}" placeholder="Contoh: Training / Klender">
+ <label class="l">Tanggal Role Play *</label><input id="rt" type="date" value="${esc(k.tgl||today())}"></div>`+
+ RPK.map((c,i)=>`<div class="c q" id="rk${i}"><b>${esc(c.t)}</b>`+c.d.map((d,j)=>`<div class="opt" onclick="rpSc(${i},${j+1})"><span><b>${RPL[j]}</b><br><small>${esc(d)}</small></span></div>`).join('')+`</div>`).join('')+
+ `<div class="c" style="text-align:center"><div>Total</div><div class="score" id="rtot">0 / 12</div><div id="rkat" class="hint">Belum lengkap</div></div>
+ <div class="c"><label class="l">Hal yang Perlu Diperbaiki</label><textarea id="rcat" rows="3" placeholder="Catatan untuk peserta (opsional)"></textarea></div>
+ <div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="rbtn" onclick="rpSend()">Kirim Penilaian</button>`;
+ if(RP.sk)rpSk(RP.sk);
+ $('rn').onchange=()=>{const v=$('rn').value,o=v.indexOf('Lainnya')===0;$('rnx').style.display=o?'block':'none';$('rbx').style.display=o?'block':'none';
+  const p=P.people.find(x=>x.name===v);if(p&&p.batch)$('rb').value=p.batch};
+ window.scrollTo(0,0);
+}
+function rpSk(v){RP.sk=v;document.querySelectorAll('.sk').forEach(el=>el.classList.toggle('on',el.dataset.v===v))}
+function rpSc(i,v){
+ RP.sc[i]=v;
+ document.querySelectorAll('#rk'+i+' .opt').forEach((el,j)=>el.classList.toggle('sel',j+1===v));
+ $('rk'+i).classList.remove('miss');
+ const t=RP.sc.reduce((a,b)=>a+b,0),done=RP.sc.every(Boolean);
+ $('rtot').textContent=t+' / 12'+(done?' ('+Math.round(t/12*100)+'%)':'');
+ $('rkat').textContent=done?rpKat(t):'Belum lengkap';
+}
+async function rpSend(){
+ const other=$('rn').value.indexOf('Lainnya')===0;
+ const name=(other?$('rnx').value:$('rn').value).trim(),batch=(other&&$('rbx').value.trim())?$('rbx').value.trim():$('rb').value;
+ if(!name){$('err').textContent='Pilih atau ketik nama peserta.';return}
+ if(!batch){$('err').textContent='Pilih atau ketik batch.';return}
+ if(!RP.sk){$('err').textContent='Pilih skenario.';return}
+ if(!$('rt').value){$('err').textContent='Isi tanggal role play.';return}
+ let miss=-1;RP.sc.forEach((v,i)=>{if(!v){$('rk'+i).classList.add('miss');if(miss<0)miss=i}});
+ if(miss>=0){$('err').textContent='Masih ada kriteria yang belum dinilai (ditandai merah).';$('rk'+miss).scrollIntoView({behavior:'smooth',block:'center'});return}
+ const keep={sk:RP.sk,cabang:$('rc').value.trim(),tgl:$('rt').value};
+ $('rbtn').disabled=true;$('err').textContent='Mengirim...';
+ try{
+  const r=await api('submitRoleplay',{pin:RP.pin,sid:RP.sid,name:name,batch:batch,skenario:RP.sk,cabang:keep.cabang,tanggal:keep.tgl,scores:RP.sc,catatan:$('rcat').value.trim()});
+  RP.keep=keep;
+  $('app').innerHTML=`<div class="c"><h1>Penilaian Tersimpan ✅</h1>${esc(r.name)} | ${esc(r.batch)} | Skenario ${esc(r.skenario)}
+  <div class="score">${r.total} / 12</div><b>${r.pct}% — ${esc(r.kategori)}</b><br><br>
+  <button onclick="rpForm(RP.keep)">Nilai Peserta Berikutnya</button><button class="g" onclick="landing()">Kembali ke Awal</button></div>`;
+  window.scrollTo(0,0);
+ }catch(e){$('err').textContent=e.message;$('rbtn').disabled=false;$('rbtn').textContent='Kirim Lagi';
+  if(/PIN/.test(e.message)){try{sessionStorage.removeItem('pe_rp_pin')}catch(x){}}}
 }
 
 /* ===== FEEDBACK ===== */
