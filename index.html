@@ -362,7 +362,7 @@ function rpForm(keep){
  const k=keep||{};
  RP.sc=RPK.map(()=>0);RP.sk=k.sk||'';RP.sid=newId();
  const P=RP.data;
- $('app').innerHTML=`<div class="c hero"><h1>Form Penilaian Roleplay</h1>Nilai setiap kriteria: 1 = Belum, 2 = Cukup, 3 = Sangat Baik. Total maksimal ${RPMAX}.</div>
+ $('app').innerHTML=`<div class="c hero"><h1>Form Penilaian Roleplay</h1>Nilai setiap kriteria: 1 = Belum, 2 = Cukup, 3 = Sangat Baik. Total maksimal ${RPMAX}.<br><button class="g" style="margin-top:10px" onclick="rpResults()">📋 Lihat Hasil Penilaian</button></div>
  <div class="c"><label class="l">Nama Peserta *</label>${sel('rn',P.people.map(p=>p.name).concat(['Lainnya (ketik nama)']),'Pilih nama','')}
  <input id="rnx" placeholder="Ketik nama lengkap peserta" style="display:none;margin-top:6px">
  <label class="l">Batch *</label>${sel('rb',P.batches,'Pilih batch','')}
@@ -405,10 +405,64 @@ async function rpSend(){
   RP.keep=keep;
   $('app').innerHTML=`<div class="c"><h1>Penilaian Tersimpan ✅</h1>${esc(r.name)} | ${esc(r.batch)} | Skenario ${esc(r.skenario)}
   <div class="score">${r.total} / ${r.max||RPMAX}</div><b>${r.pct}% — ${esc(r.kategori)}</b><br><br>
-  <button onclick="rpForm(RP.keep)">Nilai Peserta Berikutnya</button><button class="g" onclick="landing()">Kembali ke Awal</button></div>`;
+  <button onclick="rpForm(RP.keep)">Nilai Peserta Berikutnya</button><button class="g" onclick="rpResults()">📋 Lihat Hasil Penilaian</button><button class="g" onclick="landing()">Kembali ke Awal</button></div>`;
   window.scrollTo(0,0);
  }catch(e){$('err').textContent=e.message;$('rbtn').disabled=false;$('rbtn').textContent='Kirim Lagi';
   if(/PIN/.test(e.message)){try{sessionStorage.removeItem('pe_rp_pin')}catch(x){}}}
+}
+
+/* ----- Hasil penilaian roleplay (dengan PIN) ----- */
+const RPK_OLD=['K1 - Pembukaan & Penggalian Kebutuhan','K2 - Komunikasi, Transparansi & Edukasi','K3 - Handling Keberatan & Pemberian Solusi','K4 - Soft Selling & Penutupan'];
+const KATC={'Sangat Kompeten':'#16A34A','Kompeten':'#2563EB','Cukup Kompeten / Berkembang':'#D97706','Belum Kompeten':'#DC2626'};
+let RR=null,RRF={b:'',q:'',last:false};
+async function rpResults(){
+ if(!RP.pin){roleplay();return}
+ $('app').innerHTML='<div class="c">Memuat hasil penilaian...</div>';
+ try{RR=await api('getRoleplayResults',RP.pin);rpList()}
+ catch(e){if(/PIN/.test(e.message)){try{sessionStorage.removeItem('pe_rp_pin')}catch(x){}RP.pin=''}$('app').innerHTML=errBox(e.message,'roleplay()')}
+}
+function rpFiltered(){
+ const q=RRF.q.toLowerCase(),seen={};
+ return RR.rows.filter(r=>{
+  if(RRF.b&&r.batch!==RRF.b)return false;
+  if(q&&r.name.toLowerCase().indexOf(q)<0)return false;
+  if(RRF.last){const k=r.name.toLowerCase();if(seen[k])return false;seen[k]=1}
+  return true;
+ });
+}
+function rpList(){
+ $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian Roleplay</h1>Data dari sheet OutputRP, terbaru di atas.<br>
+ <button style="margin-top:10px" onclick="rpLoad(RP.keep)">← Form Penilaian</button><button class="g" onclick="rpResults()">↻ Refresh</button></div>
+ <div class="c"><label class="l" style="margin-top:0">Batch</label>${sel('rrb',RR.batches,'Semua batch',RRF.b)}
+ <label class="l">Cari nama</label><input id="rrq" placeholder="Ketik nama peserta" value="${esc(RRF.q)}">
+ <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="rrl" style="width:auto" ${RRF.last?'checked':''}> Hanya penilaian terakhir per peserta</label></div>
+ <div id="rrsum"></div><div id="rrlist"></div>`;
+ $('rrb').onchange=()=>{RRF.b=$('rrb').value;rpDraw()};
+ $('rrq').oninput=()=>{RRF.q=$('rrq').value.trim();rpDraw()};
+ $('rrl').onchange=()=>{RRF.last=$('rrl').checked;rpDraw()};
+ rpDraw();window.scrollTo(0,0);
+}
+function rpDraw(){
+ const rows=rpFiltered(),n=rows.length;
+ const avg=n?Math.round(rows.reduce((a,r)=>a+r.pct,0)/n):0,cnt={};
+ rows.forEach(r=>{cnt[r.kategori]=(cnt[r.kategori]||0)+1});
+ $('rrsum').innerHTML=`<div class="c"><div style="display:flex;gap:10px;flex-wrap:wrap;text-align:center">
+  <div style="flex:1;min-width:90px"><div class="hint">Dinilai</div><b style="font-size:24px">${n}</b></div>
+  <div style="flex:1;min-width:90px"><div class="hint">Rata-rata</div><b style="font-size:24px">${n?avg+'%':'-'}</b></div></div>
+  <div style="margin-top:8px;text-align:center">${Object.keys(KATC).filter(k=>cnt[k]).map(k=>`<span class="tag" style="background:${KATC[k]};margin:2px;display:inline-block">${esc(k)}: ${cnt[k]}</span>`).join('')}</div></div>`;
+ $('rrlist').innerHTML=n?rows.map((r,i)=>{
+  const labels=r.isNew?RPK.map(k=>k.t):RPK_OLD;
+  return `<div class="c" style="cursor:pointer;padding:14px" onclick="const d=this.querySelector('.rrd');d.style.display=d.style.display==='none'?'block':'none'">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+   <div><b>${esc(r.name)}</b><div class="hint" style="color:#6B5F48">${esc(r.batch)} · Skenario ${esc(r.skenario||'-')} · ${esc(r.tanggal||r.waktu)}</div></div>
+   <div style="text-align:right;white-space:nowrap"><b style="font-size:20px;color:#B99753">${r.total}/${r.max}</b><br><span class="tag" style="background:${KATC[r.kategori]||'#6B5F48'}">${r.pct}% ${esc(r.kategori)}</span></div>
+  </div>
+  <div class="rrd" style="display:none;margin-top:10px;border-top:1px solid #E8E0D0;padding-top:8px;font-size:14px">
+   ${labels.map((t,j)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(t)}</span><b>${r.scores[j]||'-'} ${['','Belum','Cukup',r.isNew?'Sangat Baik':'Sesuai'][r.scores[j]]||''}</b></div>`).join('')}
+   ${r.cabang?`<div class="hint" style="color:#6B5F48">Cabang: ${esc(r.cabang)}</div>`:''}
+   ${r.catatan?`<div style="margin-top:6px;background:#FBF7EE;padding:8px;border-radius:6px"><b>Perlu diperbaiki:</b> ${esc(r.catatan)}</div>`:''}
+   ${r.isNew?'':'<div class="hint" style="color:#9A8F7A">Penilaian format lama (4 kriteria, maks 12)</div>'}
+  </div></div>`}).join(''):'<div class="c">Belum ada penilaian yang cocok dengan filter.</div>';
 }
 
 /* ===== FEEDBACK ===== */
