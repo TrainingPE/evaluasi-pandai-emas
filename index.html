@@ -649,9 +649,9 @@ const fmtClock=ms=>{const d=new Date(ms),z=n=>String(n).padStart(2,'0');return z
 const fmtDur=ms=>{const s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 function rphMenu(){
- $('app').innerHTML=`<div class="c hero"><h1>Penilaian Roleplay Handling Complaint</h1>Langkah: 1) Rekam waktu roleplay → 2) Isi hasil penilaian.<br><button class="g" style="margin-top:10px" onclick="hcMenu()">← Menu</button></div>
- <div class="card" onclick="rphStart()">1. Rekam Waktu Roleplay${getLS('pe_rph')?' <span class="tag t-no">ada rekaman belum disimpan</span>':''}</div>
- <div class="card" onclick="rphPick()">2. Hasil Penilaian</div>
+ $('app').innerHTML=`<div class="c hero"><h1>Penilaian Roleplay Handling Complaint</h1>Rekam waktu T0–T5 sambil langsung mengisi hasil penilaian di halaman yang sama.<br><button class="g" style="margin-top:10px" onclick="hcMenu()">← Menu</button></div>
+ <div class="card" onclick="rphStart()">1. Rekam Waktu & Isi Penilaian${getLS('pe_rph')?' <span class="tag t-no">ada rekaman belum disimpan</span>':''}</div>
+ <div class="card" onclick="rphPick()">2. Lengkapi / Revisi Hasil Penilaian</div>
  <div class="card" onclick="askPin('Rekap Penilaian Roleplay',rphResults,'rphMenu()')">3. Rekap Hasil Penilaian <small style="font-weight:normal">(khusus trainer)</small></div>`;
  window.scrollTo(0,0);
 }
@@ -660,9 +660,9 @@ let RV=null;
 function rphStart(){
  RV=getLS('pe_rph');
  withHC(()=>{
-  if(RV&&RV.times&&RV.times.T0){rphTimer();return}
-  RV=RV||{name:'',cabang:'',barang:[],times:{},sid:newId()};
-  $('app').innerHTML=`<div class="c hero"><h1>Rekam Waktu Roleplay</h1>Slide 1 dari 2 · Data peserta</div>
+  if(RV&&RV.name&&RV.barang&&RV.barang.length&&RV.cabang&&(RV.times.T0||Object.keys(RV.scores||{}).length)){rphTimer();return}
+  RV=RV||{name:'',cabang:'',barang:[],times:{},scores:{},catatan:'',sid:newId()};
+  $('app').innerHTML=`<div class="c hero"><h1>Roleplay Handling Complaint</h1>Slide 1 dari 2 · Data peserta</div>
   <div class="c"><label class="l">Nama Peserta *</label>${sel('rvn',HCD.people.map(p=>p.name),'Pilih nama peserta yang roleplay',RV.name)}
   <label class="l">Cabang *</label>${sel('rvc',HCD.cabang,'Pilih cabang',RV.cabang)}
   <label class="l">Barang yang Dibawa *</label><div class="hint">Boleh pilih keduanya.</div>
@@ -679,57 +679,11 @@ function rvNext(){
  if(!RV.barang.length){$('err').textContent='Pilih barang yang dibawa.';return}
  setLS('pe_rph',RV);rphTimer();
 }
-/* Slide 2: tombol T0–T5 */
+/* Slide 2: rekam waktu T0–T5 SEKALIGUS isi penilaian (satu halaman) */
 let RVT=null;
-function rphTimer(){
- clearInterval(RVT);
- const t=RV.times,next=RPH_T.find(x=>!t[x[0]]),t0=t.T0;
- $('app').innerHTML=`<div class="c hero"><h1>Rekam Waktu Roleplay</h1>Slide 2 dari 2 · ${esc(RV.name)} · ${esc(RV.cabang)} · ${esc(RV.barang.join(' & '))}</div>
- <div class="c" style="text-align:center"><div class="hint">Durasi berjalan</div><div class="score" id="rvclock">${t0?fmtDur((t.T5||Date.now())-t0):'0:00'}</div></div>
- <div class="c">${RPH_T.map(([k,lab,ds])=>{const v=t[k],isNext=next&&next[0]===k;
-  return `<div class="opt ${v?'sel':''}" style="align-items:center;justify-content:space-between;${isNext?'border:2px solid #B99753':''}" ${isNext?`onclick="rvTap('${k}')"`:''}>
-   <span><b>${k}</b> ${lab}<br><small style="color:#6B5F48">${ds}</small></span>
-   <span style="white-space:nowrap;font-weight:bold">${v>0?fmtClock(v)+(t0&&k!=='T0'?`<br><small>+${fmtDur(v-t0)}</small>`:''):v===-1?'<small>dilewati</small>':(isNext?'<span class="tag" style="background:#B99753">Ketuk</span>':'—')}</span></div>`}).join('')}
-  ${next&&next[0]!=='T0'&&next[0]!=='T5'?`<button class="g" onclick="rvSkip('${next[0]}')">Lewati ${next[0]}</button>`:''}
-  ${t0?`<button class="g" onclick="rvUndo()">↶ Batalkan langkah terakhir</button>`:''}</div>
- <div class="err" id="err"></div>
- <button class="g" onclick="if(confirm('Hapus rekaman waktu ini?')){setLS('pe_rph',null);RV=null;clearInterval(RVT);rphMenu()}">Batal</button>
- ${t.T5?`<button id="rvsave" onclick="rvSave()">Simpan & Isi Hasil Penilaian →</button>`:''}`;
- if(t0&&!t.T5)RVT=setInterval(()=>{const c=$('rvclock');if(c)c.textContent=fmtDur(Date.now()-t0);else clearInterval(RVT)},1000);
- window.scrollTo(0,0);
-}
-function rvTap(k){RV.times[k]=Date.now();setLS('pe_rph',RV);rphTimer()}
-function rvSkip(k){RV.times[k]=-1;setLS('pe_rph',RV);rphTimer()} // -1 = dilewati
-function rvUndo(){const done=RPH_T.filter(x=>RV.times[x[0]]);if(!done.length)return;delete RV.times[done[done.length-1][0]];setLS('pe_rph',RV);rphTimer()}
-async function rvSave(){
- $('rvsave').disabled=true;$('err').textContent='Menyimpan rekaman waktu...';
- const times={};RPH_T.forEach(([k])=>{if(RV.times[k]>0)times[k]=RV.times[k]});
- try{
-  const r=await api('submitRoleplayHCVisit',{sid:RV.sid,name:RV.name,cabang:RV.cabang,barang:RV.barang,times:times});
-  const v={id:r.id,name:RV.name,cabang:RV.cabang,barang:RV.barang.slice(),waktu:fmtClock(RV.times.T0).slice(0,5),durasi:fmtDur(RV.times.T5-RV.times.T0),dinilai:false};
-  setLS('pe_rph',null);RV=null;clearInterval(RVT);
-  rphForm(v);
- }catch(e){$('err').textContent=e.message;$('rvsave').disabled=false}
-}
-
-/* Hasil Penilaian: pilih kunjungan -> form */
-let RVL=[];
-async function rphPick(){
- $('app').innerHTML='<div class="c">Memuat daftar roleplay...</div>';
- try{RVL=(await api('getRoleplayHCVisits')).visits}catch(e){$('app').innerHTML=errBox(e.message,'rphMenu()');return}
- $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian</h1>Pilih roleplay yang sudah direkam di menu Rekam Waktu.</div>
- <div class="c"><label class="l">Roleplay *</label><select id="rvs"><option value="">Pilih peserta / roleplay</option>${RVL.map(v=>`<option value="${esc(v.id)}">${esc(v.name)} — ${esc(v.cabang)} — ${esc(v.waktu)}${v.dinilai?' (sudah dinilai)':''}</option>`).join('')}</select>
- <a href="#" onclick="rphPick();return false" style="font-size:13px">Muat ulang daftar</a>
- <div class="err" id="err"></div><button class="g" onclick="rphMenu()">Kembali</button><button onclick="const v=RVL.find(x=>x.id===$('rvs').value);if(v)rphForm(v);else $('err').textContent='Pilih roleplay terlebih dahulu.'">Next →</button></div>`;
- window.scrollTo(0,0);
-}
-let RS={};
-function rphApplies(it,v){if(it.need&&!v.barang.includes(it.need))return false;if(it.dep&&RS[it.dep]==='NA')return false;return true}
-function rphForm(v){
- RS={};window.RVcur=v;
- const items=RPH_S.flatMap(s=>s.items);
- $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian</h1><b>${esc(v.name)}</b> · ${esc(v.cabang)}<br>Barang: ${esc(v.barang.join(' & '))} · Durasi ${esc(v.durasi||'-')}${v.dinilai?'<br><span class="tag t-no">Sudah pernah dinilai — kiriman baru akan menimpa nilai sebelumnya</span>':''}</div>`+
- RPH_S.map(sec=>`<div class="c"><h1 style="font-size:18px">${esc(sec.s)}</h1>`+sec.items.map(it=>`<div class="q" id="ri_${it.k}" style="border-top:1px solid #EFE7D6;padding:10px 0">
+const isDone=v=>v>0||v===-1;
+function rphItemsHTML(){
+ return RPH_S.map(sec=>`<div class="c"><h1 style="font-size:18px">${esc(sec.s)}</h1>`+sec.items.map(it=>`<div class="q" id="ri_${it.k}" style="border-top:1px solid #EFE7D6;padding:10px 0">
   <span class="tag" style="background:#39352D">${it.k}</span> <b>${esc(it.t)}</b>
   <div id="rin_${it.k}"></div>
   <div class="rate" style="margin:8px 0">${it.type==='s'?[1,2,3,4,5].concat(it.na?['NA']:[]).map(n=>`<div class="rt rs" data-k="${it.k}" data-v="${n}" onclick="rsSet('${it.k}','${n}')" style="font-size:18px;padding:8px 2px">${n==='NA'?'N/A':n}</div>`).join('')
@@ -737,11 +691,81 @@ function rphForm(v){
   ${it.d?`<details><summary class="hint" style="cursor:pointer">Lihat keterangan skala 1–5</summary><ol style="margin:6px 0;padding-left:20px;font-size:13px">${it.d.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:''}
  </div>`).join('')+`</div>`).join('')+
  `<div class="c"><label class="l" style="margin-top:0">Hasil Penilaian (catatan)</label><textarea id="rcat" rows="3" placeholder="Apa yang dilihat dan didengar: ucapan, sikap, hal yang perlu diperbaiki"></textarea></div>
- <div class="c" style="text-align:center"><div class="hint">Nilai sementara</div><div class="score" id="rnil">-</div><div id="rprog" class="hint"></div></div>
- <div class="err" id="err"></div><button class="g" onclick="rphPick()">Kembali</button><button id="rsbtn" onclick="rsSend()">Kirim Hasil Penilaian</button>`;
+ <div class="c" style="text-align:center"><div class="hint">Nilai sementara</div><div class="score" id="rnil">-</div><div id="rprog" class="hint"></div></div>`;
+}
+function rphTimer(){
+ clearInterval(RVT);
+ RS=RV.scores||{};RV.scores=RS;window.RVcur={barang:RV.barang};window.RVlive=true;
+ $('app').innerHTML=`<div class="c hero"><h1>Roleplay Handling Complaint</h1>${esc(RV.name)} · ${esc(RV.cabang)} · ${esc(RV.barang.join(' & '))}<br><small>Ketuk waktu di atas sambil mengisi penilaian di bawah.</small></div>
+ <div id="rvbox" style="position:sticky;top:0;z-index:5;margin:0 -16px 14px;padding:8px 16px;background:#F5F2EA"></div>`+
+ rphItemsHTML()+`<div class="err" id="err"></div><div id="rvsavebox"></div>`;
+ $('rcat').value=RV.catatan||'';
+ $('rcat').oninput=()=>{RV.catatan=$('rcat').value;setLS('pe_rph',RV)};
+ rsRefresh();drawTimer();window.scrollTo(0,0);
+}
+function drawTimer(){
+ clearInterval(RVT);
+ const t=RV.times,next=RPH_T.find(x=>!isDone(t[x[0]])),t0=t.T0>0?t.T0:0;
+ $('rvbox').innerHTML=`<div style="background:#29251E;color:#F5F2EA;border-radius:12px;padding:10px 12px;box-shadow:0 4px 12px #0004">
+  <div style="display:flex;align-items:center;gap:10px">
+   <div style="text-align:center;min-width:64px"><div style="font-size:11px;color:#D9BA78">Durasi</div><div id="rvclock" style="font-size:24px;font-weight:bold;color:#D9BA78">${t0?fmtDur((t.T5>0?t.T5:Date.now())-t0):'0:00'}</div></div>
+   ${next?`<button id="rvtap" onclick="rvTap('${next[0]}')" style="flex:1;margin:0;padding:12px 8px;font-size:16px">Ketuk ${next[0]} · ${next[1]}</button>`
+    :`<div style="flex:1;text-align:center;font-weight:bold;color:#86EFAC">✓ Semua waktu terekam</div>`}
+  </div>
+  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">${RPH_T.map(([k,lab])=>{const v=t[k];
+   return `<span title="${esc(lab)}" style="font-size:12px;padding:3px 7px;border-radius:10px;background:${v>0?'#B99753':v===-1?'#514A3D':'#3A352C'};color:${v>0?'#171510':'#C9BFA8'}">${k} ${v>0?fmtClock(v).slice(0,5)+(t0&&k!=='T0'?' (+'+fmtDur(v-t0)+')':''):v===-1?'lewat':'—'}</span>`}).join('')}</div>
+  <div style="margin-top:6px">${next&&next[0]!=='T0'&&next[0]!=='T5'?`<button class="g" style="padding:6px 10px;font-size:13px;margin:4px 6px 0 0" onclick="rvSkip('${next[0]}')">Lewati ${next[0]}</button>`:''}${t0?`<button class="g" style="padding:6px 10px;font-size:13px;margin:4px 6px 0 0" onclick="rvUndo()">↶ Batalkan waktu terakhir</button>`:''}</div>
+ </div>`;
+ $('rvsavebox').innerHTML=`<button class="g" onclick="if(confirm('Hapus rekaman & penilaian ini?')){setLS('pe_rph',null);RV=null;window.RVlive=false;clearInterval(RVT);rphMenu()}">Batal</button>
+  <button id="rvsave" onclick="rvSave()" ${t.T5>0?'':'disabled'}>Simpan Waktu & Hasil Penilaian</button>
+  ${t.T5>0?'':'<div class="hint">Tombol simpan aktif setelah T5 (Selesai) diketuk.</div>'}`;
+ if(t0&&!(t.T5>0))RVT=setInterval(()=>{const c=$('rvclock');if(c)c.textContent=fmtDur(Date.now()-t0);else clearInterval(RVT)},1000);
+}
+function rvTap(k){RV.times[k]=Date.now();setLS('pe_rph',RV);drawTimer()}
+function rvSkip(k){RV.times[k]=-1;setLS('pe_rph',RV);drawTimer()} // -1 = dilewati
+function rvUndo(){const done=RPH_T.filter(x=>isDone(RV.times[x[0]]));if(!done.length)return;delete RV.times[done[done.length-1][0]];setLS('pe_rph',RV);drawTimer()}
+function rsMissing(v){let miss=null;RPH_S.flatMap(s=>s.items).forEach(it=>{if(rphApplies(it,v)&&RS[it.k]===undefined){if(!miss)miss=it.k;$('ri_'+it.k).classList.add('miss')}});return miss}
+async function rvSave(){
+ const times={};RPH_T.forEach(([k])=>{if(RV.times[k]>0)times[k]=RV.times[k]});
+ const visit={sid:RV.sid,name:RV.name,cabang:RV.cabang,barang:RV.barang,times:times};
+ const cat=$('rcat').value.trim(),miss=rsMissing(window.RVcur);
+ if(miss&&!confirm('Penilaian belum lengkap. Simpan waktu dulu dan lanjutkan penilaian di halaman berikutnya?')){
+  $('err').textContent='Lengkapi penilaian yang ditandai merah.';$('ri_'+miss).scrollIntoView({behavior:'smooth',block:'center'});return}
+ $('rvsave').disabled=true;$('err').textContent='Menyimpan...';
+ try{
+  if(!miss){
+   const r=await api('submitRoleplayHCAll',Object.assign({scores:RS,catatan:cat},visit));
+   setLS('pe_rph',null);RV=null;window.RVlive=false;clearInterval(RVT);rsDone(r);return;
+  }
+  const r=await api('submitRoleplayHCVisit',visit);
+  const v={id:r.id,name:RV.name,cabang:RV.cabang,barang:RV.barang.slice(),durasi:fmtDur(RV.times.T5-RV.times.T0),dinilai:false};
+  const keep=Object.assign({},RS);
+  setLS('pe_rph',null);RV=null;window.RVlive=false;clearInterval(RVT);
+  rphForm(v,keep,cat);
+ }catch(e){$('err').textContent=e.message;$('rvsave').disabled=false}
+}
+
+/* Hasil Penilaian: pilih roleplay yang sudah direkam -> form (untuk melengkapi / merevisi) */
+let RVL=[];
+async function rphPick(){
+ $('app').innerHTML='<div class="c">Memuat daftar roleplay...</div>';
+ try{RVL=(await api('getRoleplayHCVisits')).visits}catch(e){$('app').innerHTML=errBox(e.message,'rphMenu()');return}
+ $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian</h1>Pilih roleplay yang sudah direkam untuk melengkapi atau merevisi penilaian.</div>
+ <div class="c"><label class="l">Roleplay *</label><select id="rvs"><option value="">Pilih peserta / roleplay</option>${RVL.map(v=>`<option value="${esc(v.id)}">${esc(v.name)} — ${esc(v.cabang)} — ${esc(v.waktu)}${v.dinilai?' (sudah dinilai)':''}</option>`).join('')}</select>
+ <a href="#" onclick="rphPick();return false" style="font-size:13px">Muat ulang daftar</a>
+ <div class="err" id="err"></div><button class="g" onclick="rphMenu()">Kembali</button><button onclick="const v=RVL.find(x=>x.id===$('rvs').value);if(v)rphForm(v);else $('err').textContent='Pilih roleplay terlebih dahulu.'">Next →</button></div>`;
+ window.scrollTo(0,0);
+}
+let RS={};
+function rphApplies(it,v){if(it.need&&!v.barang.includes(it.need))return false;if(it.dep&&RS[it.dep]==='NA')return false;return true}
+function rphForm(v,keep,cat){
+ RS=keep||{};window.RVcur=v;window.RVlive=false;
+ $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian</h1><b>${esc(v.name)}</b> · ${esc(v.cabang)}<br>Barang: ${esc(v.barang.join(' & '))} · Durasi ${esc(v.durasi||'-')}${v.dinilai?'<br><span class="tag t-no">Sudah pernah dinilai — kiriman baru akan menimpa nilai sebelumnya</span>':''}${keep?'<br><span class="tag t-ok">Waktu tersimpan ✓ — lengkapi penilaian di bawah</span>':''}</div>`+
+ rphItemsHTML()+`<div class="err" id="err"></div><button class="g" onclick="rphPick()">Kembali</button><button id="rsbtn" onclick="rsSend()">Kirim Hasil Penilaian</button>`;
+ if(cat)$('rcat').value=cat;
  rsRefresh();window.scrollTo(0,0);
 }
-function rsSet(k,v){RS[k]=v;rsRefresh();const el=$('ri_'+k);if(el)el.classList.remove('miss')}
+function rsSet(k,v){RS[k]=v;rsRefresh();const el=$('ri_'+k);if(el)el.classList.remove('miss');if(window.RVlive&&RV){RV.scores=RS;setLS('pe_rph',RV)}}
 function rsRefresh(){
  const v=window.RVcur;let pts=0,n=0,ya=0,yn=0,need=0,done=0;
  RPH_S.flatMap(s=>s.items).forEach(it=>{
@@ -755,19 +779,19 @@ function rsRefresh(){
  const tot=n+yn;$('rnil').textContent=tot?Math.round((pts+5*ya)/(5*tot)*100)+'%':'-';
  $('rprog').textContent=`${done} dari ${need} isian terisi`;
 }
+function rsDone(r){
+ $('app').innerHTML=`<div class="c"><h1>Hasil Penilaian Tersimpan ✅</h1>${esc(r.name)} | ${esc(r.cabang)}
+ <div class="score">${r.nilai}%</div><b>${esc(r.kategori)}</b><br>
+ <div class="hint">Service Quality ${r.sq}% · SOP terpenuhi ${esc(r.sop)}</div><br>
+ <button onclick="rphStart()">Roleplay Berikutnya</button><button class="g" onclick="rphMenu()">Kembali ke Menu</button></div>`;
+ window.scrollTo(0,0);
+}
 async function rsSend(){
- const v=window.RVcur;let miss=null;
- RPH_S.flatMap(s=>s.items).forEach(it=>{if(rphApplies(it,v)&&RS[it.k]===undefined){if(!miss)miss=it.k;$('ri_'+it.k).classList.add('miss')}});
+ const v=window.RVcur,miss=rsMissing(v);
  if(miss){$('err').textContent='Masih ada penilaian yang belum diisi (ditandai merah).';$('ri_'+miss).scrollIntoView({behavior:'smooth',block:'center'});return}
  $('rsbtn').disabled=true;$('err').textContent='Mengirim...';
- try{
-  const r=await api('submitRoleplayHCScore',{id:v.id,scores:RS,catatan:$('rcat').value.trim()});
-  $('app').innerHTML=`<div class="c"><h1>Hasil Penilaian Tersimpan ✅</h1>${esc(r.name)} | ${esc(r.cabang)}
-  <div class="score">${r.nilai}%</div><b>${esc(r.kategori)}</b><br>
-  <div class="hint">Service Quality ${r.sq}% · SOP terpenuhi ${esc(r.sop)}</div><br>
-  <button onclick="rphStart()">Rekam Roleplay Berikutnya</button><button class="g" onclick="rphMenu()">Kembali ke Menu</button></div>`;
-  window.scrollTo(0,0);
- }catch(e){$('err').textContent=e.message;$('rsbtn').disabled=false;$('rsbtn').textContent='Kirim Lagi'}
+ try{rsDone(await api('submitRoleplayHCScore',{id:v.id,scores:RS,catatan:$('rcat').value.trim()}))}
+ catch(e){$('err').textContent=e.message;$('rsbtn').disabled=false;$('rsbtn').textContent='Kirim Lagi'}
 }
 
 /* Rekap (PIN) */
