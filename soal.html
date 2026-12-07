@@ -1,0 +1,105 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelola Soal - Pandai Emas</title>
+<style>
+body{font-family:Arial,sans-serif;background:#F5F2EA;margin:0;color:#24211B}
+.w{max-width:780px;margin:auto;padding:16px 16px 110px}
+.c{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 3px 10px #00000012;border:1px solid #E8E0D0;border-top:3px solid #C5A15B}
+.hero{background:linear-gradient(135deg,#151515,#29251E);color:#F5F2EA;border:1px solid #A9894D}
+h1{font-size:22px;margin:0 0 8px;color:#D9BA78}
+input,textarea{width:100%;padding:10px;border:1px solid #D8CCB5;border-radius:8px;font-size:15px;box-sizing:border-box;font-family:inherit;background:#FFFEFB}
+textarea{resize:vertical}
+button{background:#B99753;color:#171510;border:0;padding:10px 16px;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;margin:6px 8px 0 0}
+button:hover{background:#D0B477}button.g{background:#39352D;color:#F5F2EA}button.r{background:#FEE2E2;color:#B91C1C}
+button.s{padding:6px 10px;font-size:13px;margin:0 4px 0 0}button:disabled{opacity:.5}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{flex:1;min-width:120px;text-align:center;padding:10px;border-radius:8px;border:2px solid #DDD4C4;background:#FFFEFB;cursor:pointer;font-weight:bold}
+.tab.on{border-color:#B99753;background:#F5EEDC}
+.op{display:flex;gap:8px;align-items:center;margin:6px 0;padding:6px;border-radius:8px;border:1px solid #EFE7D6}
+.op.ok{background:#DCFCE7;border-color:#16A34A}
+.op label{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap;cursor:pointer;font-weight:bold}
+.op input[type=checkbox]{width:18px;height:18px}
+.qh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.hint{color:#9A783A;font-size:13px;margin:4px 0}
+.err{color:#DC2626;margin:8px 0}.okm{color:#16A34A;font-weight:bold;margin:8px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#29251E;padding:10px 16px;box-shadow:0 -3px 10px #0003}
+.bar .in{max-width:780px;margin:auto;display:flex;gap:10px;align-items:center;justify-content:space-between;color:#F5F2EA;font-size:14px}
+.miss{border:2px solid #DC2626}
+a{color:#9A783A;font-weight:bold;margin-right:10px}
+</style></head><body><div class="w" id="app"></div><div class="bar" id="bar" style="display:none"><div class="in"><span id="st">Belum ada perubahan</span><button id="sv" onclick="save()">Simpan ke Spreadsheet</button></div></div>
+<script src="config.js"></script>
+<script>
+const SETS=[['1','Onboard Day 1'],['2','Onboard Day 2'],['hc','Handling Complaint']];
+const L='ABCDE';
+let PIN='',SET=new URLSearchParams(location.search).get('set')||'1',Q=[],DIRTY=false,SHEET='';
+if(!SETS.some(x=>x[0]===SET))SET='1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+try{PIN=sessionStorage.getItem('pe_rp_pin')||''}catch(e){}
+
+function login(msg){
+ $('bar').style.display='none';
+ $('app').innerHTML=`<div class="c hero"><h1>Kelola Soal Pre/Post Test</h1>Tambah, hapus, ubah soal dan kunci jawaban. Khusus trainer.</div>
+ <div class="c"><label><b>PIN Trainer</b></label><input id="pin" type="password" inputmode="numeric" placeholder="Masukkan PIN">
+ <div class="err">${esc(msg||'')}</div><button id="lb">Masuk</button></div>
+ <a href="index.html">← Form Peserta</a><a href="token.html">Token Trainer</a>`;
+ const go=()=>{PIN=$('pin').value.trim();if(PIN)load()};
+ $('lb').onclick=go;$('pin').onkeydown=e=>{if(e.key==='Enter')go()};$('pin').focus();
+}
+async function load(){
+ $('app').innerHTML='<div class="c">Memuat soal dari spreadsheet...</div>';$('bar').style.display='none';
+ try{
+  const r=await api('getSoalAdmin',PIN,SET);
+  try{sessionStorage.setItem('pe_rp_pin',PIN)}catch(e){}
+  Q=r.questions.map(q=>({q:q.q,opts:q.opts.slice(),ans:q.ans.slice()}));SHEET=r.sheet;DIRTY=false;render();
+ }catch(e){if(/PIN/.test(e.message)){PIN='';try{sessionStorage.removeItem('pe_rp_pin')}catch(x){}login(e.message)}else $('app').innerHTML=`<div class="c err">${esc(e.message)}</div><button onclick="load()">Coba lagi</button>`}
+}
+function setTab(v){if(v===SET)return;if(DIRTY&&!confirm('Perubahan belum disimpan. Pindah dan buang perubahan?'))return;SET=v;history.replaceState(null,'','?set='+v);load()}
+function mark(){DIRTY=true;$('st').textContent='⚠️ Ada perubahan yang belum disimpan';}
+function render(){
+ $('app').innerHTML=`<div class="c hero"><h1>Kelola Soal Pre/Post Test</h1>Jawaban benar = sel hijau di sheet <b>${esc(SHEET)}</b>. Centang <b>Benar</b> untuk menandai kunci jawaban (boleh lebih dari 1 = soal checklist).<br>
+ <a href="index.html" style="color:#D9BA78">← Form Peserta</a></div>
+ <div class="c"><div class="tabs">${SETS.map(x=>`<div class="tab ${x[0]===SET?'on':''}" onclick="setTab('${x[0]}')">${x[1]}</div>`).join('')}</div>
+ <div class="hint" style="margin-top:8px">${Q.length} soal. Setiap simpan, versi sebelumnya dicadangkan otomatis ke sheet "${esc(SHEET)} (backup)".</div></div>
+ <div id="qs"></div>
+ <button onclick="addQ()">+ Tambah Soal</button>`;
+ drawQs();$('bar').style.display='block';$('st').textContent=DIRTY?'⚠️ Ada perubahan yang belum disimpan':'Semua perubahan tersimpan';
+}
+function drawQs(){
+ $('qs').innerHTML=Q.map((q,i)=>`<div class="c" id="qc${i}">
+  <div class="qh"><b>Soal ${i+1}</b><span>
+   <button class="s g" onclick="mv(${i},-1)" ${i?'':'disabled'} title="Naik">↑</button><button class="s g" onclick="mv(${i},1)" ${i<Q.length-1?'':'disabled'} title="Turun">↓</button><button class="s r" onclick="delQ(${i})">Hapus</button></span></div>
+  <textarea rows="2" placeholder="Tulis pertanyaan" oninput="Q[${i}].q=this.value;mark()">${esc(q.q)}</textarea>
+  ${q.opts.map((o,j)=>`<div class="op ${q.ans.includes(j)?'ok':''}"><b style="width:18px">${L[j]}</b>
+   <input value="${esc(o)}" placeholder="Pilihan ${L[j]}" oninput="Q[${i}].opts[${j}]=this.value;mark()">
+   <label><input type="checkbox" ${q.ans.includes(j)?'checked':''} onchange="tog(${i},${j})"> Benar</label>
+   ${q.opts.length>2?`<button class="s r" onclick="delO(${i},${j})" title="Hapus pilihan">✕</button>`:''}</div>`).join('')}
+  ${q.opts.length<5?`<button class="s g" onclick="addO(${i})">+ Pilihan</button>`:'<div class="hint">Maksimal 5 pilihan (A–E).</div>'}
+ </div>`).join('')||'<div class="c">Belum ada soal. Klik <b>+ Tambah Soal</b>.</div>';
+}
+function tog(i,j){const a=Q[i].ans,k=a.indexOf(j);k>=0?a.splice(k,1):a.push(j);a.sort();mark();drawQs()}
+function addO(i){Q[i].opts.push('');mark();drawQs()}
+function delO(i,j){const q=Q[i];q.opts.splice(j,1);q.ans=q.ans.filter(x=>x!==j).map(x=>x>j?x-1:x);mark();drawQs()}
+function addQ(){Q.push({q:'',opts:['','','',''],ans:[]});mark();drawQs();setTimeout(()=>{const el=$('qc'+(Q.length-1));el.scrollIntoView({behavior:'smooth'});el.querySelector('textarea').focus()},50)}
+function delQ(i){if(!confirm('Hapus soal '+(i+1)+'?'))return;Q.splice(i,1);mark();drawQs()}
+function mv(i,d){const j=i+d;if(j<0||j>=Q.length)return;[Q[i],Q[j]]=[Q[j],Q[i]];mark();drawQs()}
+async function save(){
+ let bad=-1,msg='';
+ Q.forEach((q,i)=>{if(bad>=0)return;
+  if(!q.q.trim())msg='Soal '+(i+1)+' masih kosong.';
+  else if(q.opts.some(o=>!o.trim()))msg='Soal '+(i+1)+': ada pilihan jawaban yang kosong.';
+  else if(!q.ans.length)msg='Soal '+(i+1)+': centang minimal 1 jawaban benar.';
+  if(msg)bad=i});
+ if(!Q.length){alert('Minimal harus ada 1 soal.');return}
+ if(bad>=0){alert(msg);const el=$('qc'+bad);el.classList.add('miss');el.scrollIntoView({behavior:'smooth',block:'center'});return}
+ if(!confirm('Simpan '+Q.length+' soal ke sheet "'+SHEET+'"? Soal yang sedang dikerjakan peserta akan berubah.'))return;
+ $('sv').disabled=true;$('st').textContent='Menyimpan...';
+ try{
+  const r=await api('saveSoalAdmin',PIN,SET,Q.map(q=>({q:q.q.trim(),opts:q.opts.map(o=>o.trim()),ans:q.ans})));
+  Q=r.questions.map(q=>({q:q.q,opts:q.opts.slice(),ans:q.ans.slice()}));DIRTY=false;render();
+  $('st').textContent='✅ Tersimpan ke spreadsheet';
+ }catch(e){$('st').textContent='Gagal: '+e.message;alert(e.message)}
+ $('sv').disabled=false;
+}
+window.addEventListener('beforeunload',e=>{if(DIRTY){e.preventDefault();e.returnValue=''}});
+PIN?load():login();
+</script></body></html>

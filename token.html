@@ -30,7 +30,7 @@ function login(msg){
  $('app').innerHTML=`<div class="c hero"><h1>Token Trainer</h1>Halaman khusus trainer untuk membuka tes Day 1 dan Day 2.</div>
  <div class="c"><label><b>PIN Trainer</b></label><input id="pin" type="password" inputmode="numeric" placeholder="Masukkan PIN">
  <div class="err" id="err">${esc(msg||'')}</div><button id="lb" onclick="doLogin()">Masuk</button></div>
- <a href="index.html">← Form Peserta</a><a href="analisis.html">Analisis</a>`;
+ <a href="index.html">← Form Peserta</a><a href="analisis.html">Analisis</a><a href="soal.html">Kelola Soal</a>`;
  $('pin').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('pin').focus();
 }
 function doLogin(){
@@ -76,7 +76,7 @@ function render(){
   ${live?`<button class="g" id="cp${x.day}" onclick="copy(${x.day})">Salin Pesan</button><button class="r" onclick="stop(${x.day},this)">Tutup Token</button>`:''}</div></div>`;
  }).join('')+
  `<button class="g" onclick="call('getTokens',[],this)">Refresh</button>
- <a href="index.html">← Form Peserta</a><a href="analisis.html">Analisis</a>`;
+ <a href="index.html">← Form Peserta</a><a href="analisis.html">Analisis</a><a href="soal.html">Kelola Soal</a>`;
  clearInterval(TIMER);TIMER=setInterval(()=>{if(DATA)render()},30000);
 }
 login();

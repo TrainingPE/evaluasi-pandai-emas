@@ -47,7 +47,8 @@ textarea{width:100%;padding:10px;border:1px solid #D8CCB5;border-radius:8px;font
 <script src="config.js"></script>
 <script>
 let DAY=0,D=null,ANS=[],ID={},ATT={attempt:1,sid:''},FP=null,TICKET='',SENDING=false;
-const TITLES={1:'Training SOP & Services Pandai Emas Day 1',2:'Training Service Excellence Pandai Emas Day 2'};
+const TITLES={1:'Training SOP & Services Pandai Emas Day 1',2:'Training Service Excellence Pandai Emas Day 2',hc:'Training Handling Complaint'};
+const menuFn=()=>DAY==='hc'?'hcMenu()':'onboardMenu()';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const sel=(id,arr,ph,v)=>`<select id="${id}"><option value="">${ph}</option>${arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
@@ -69,7 +70,7 @@ function loadDraft(d){
 }
 function clearDraft(d){try{localStorage.removeItem(DKEY(d||DAY))}catch(e){}}
 const answered=a=>(a||[]).filter(x=>Array.isArray(x)?x.length:x>=0).length;
-function rememberId(){try{const o=lastId();['email','name','batch'].forEach(k=>{if(ID[k])o[k]=ID[k]});localStorage.setItem('pe_id',JSON.stringify(o))}catch(e){}}
+function rememberId(){try{const o=lastId();['email','name','batch','cabang'].forEach(k=>{if(ID[k])o[k]=ID[k]});localStorage.setItem('pe_id',JSON.stringify(o))}catch(e){}}
 function lastId(){try{return JSON.parse(localStorage.getItem('pe_id')||'{}')}catch(e){return {}}}
 
 /* Daftar peserta: tampil langsung dari simpanan di perangkat, lalu diperbarui diam-diam dari sheet Onboarding */
@@ -102,7 +103,7 @@ function absen(){
  $('app').innerHTML=`<div class="c hero"><h1>Absensi Kehadiran Peserta Training</h1>Silakan pilih hari training.</div>
  <div class="card" onclick="absForm(1)">Kehadiran Training Hari 1</div>
  <div class="card" onclick="absForm(2)">Kehadiran Training Hari 2</div>
- <button class="g" onclick="landing()">Kembali</button>`;
+ <button class="g" onclick="onboardMenu()">Kembali</button>`;
 }
 function absForm(h){
  AB={hari:h,status:''};
@@ -151,17 +152,17 @@ async function sendAbs(){
  try{
   const r=await api('submitAbsensi',{hari:AB.hari,name:name,batch:batch,status:AB.status,photo:photo});
   ID.name=name;ID.batch=batch;rememberId();
-  $('app').innerHTML=`<div class="c"><h1>Absensi Tercatat ✅</h1>${esc(name)} | ${esc(batch)}<br>Training Hari ${r.hari}: <b>${esc(r.status)}</b><br><br><button onclick="landing()">Kembali ke Awal</button></div>`;
+  $('app').innerHTML=`<div class="c"><h1>Absensi Tercatat ✅</h1>${esc(name)} | ${esc(batch)}<br>Training Hari ${r.hari}: <b>${esc(r.status)}</b><br><br><button onclick="onboardMenu()">Kembali ke Awal</button></div>`;
   window.scrollTo(0,0);
  }catch(e){$('err').textContent=e.message;$('abtn').disabled=false}
 }
 
 /* ===== MENU AWAL ===== */
-function landing(){
- const d1=loadDraft(1),d2=loadDraft(2);
+function onboardMenu(){
+ DAY=0;const d1=loadDraft(1),d2=loadDraft(2);
  const badge=d=>d?' <span class="tag t-no">ada jawaban belum terkirim</span>':'';
  $('app').innerHTML=`<div class="c hero"><h1>Evaluasi Pelatihan SOP & Service Excellence Pandai Emas</h1>
- <p>Selamat datang pada Tes Evaluasi Pelatihan SOP & Service Excellence Pandai Emas.<br>Tes ini digunakan sebagai Pre-Test maupun Post Test untuk mengukur tingkat pemahaman peserta sebelum dan sesudah mengikuti pelatihan. Hasil tes akan digunakan sebagai bahan evaluasi efektivitas program pelatihan serta peningkatan kualitas pembelajaran.<br>Mohon mengisi identitas dengan benar dan menjawab setiap pertanyaan sesuai dengan pemahaman Anda.<br>Terima kasih atas partisipasi Anda. Selamat mengerjakan.</p><b>Silakan pilih menu:</b></div>
+ <p>Selamat datang pada Tes Evaluasi Pelatihan SOP & Service Excellence Pandai Emas.<br>Tes ini digunakan sebagai Pre-Test maupun Post Test untuk mengukur tingkat pemahaman peserta sebelum dan sesudah mengikuti pelatihan. Hasil tes akan digunakan sebagai bahan evaluasi efektivitas program pelatihan serta peningkatan kualitas pembelajaran.<br>Mohon mengisi identitas dengan benar dan menjawab setiap pertanyaan sesuai dengan pemahaman Anda.<br>Terima kasih atas partisipasi Anda. Selamat mengerjakan.</p><b>Silakan pilih menu:</b><br><button class="g" style="margin-top:10px" onclick="landing()">← Semua Training</button></div>
  <div class="card" onclick="absen()">1. Absensi Kehadiran Peserta Training</div>
  <div class="card" onclick="pick(1)">2. ${TITLES[1]}${badge(d1)}</div>
  <div class="card" onclick="pick(2)">3. ${TITLES[2]}${badge(d2)}</div>
@@ -169,31 +170,52 @@ function landing(){
  <a href="https://s.id/BukuOJTPandaiEmas" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">5. Handbook OJT Gold Advisor</div></a>
  <a href="https://docs.google.com/document/d/1YxjmhE2z7wyZViM8fpuqWZ_LNj8DEg8N7YI1v-LMZps/edit?usp=sharing" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">6. Handbook OJT Branch Manager</div></a>
  <div class="card" onclick="roleplay()">7. Form Penilaian Roleplay <small style="font-weight:normal">(khusus trainer / penilai)</small></div>
- <a href="analisis.html">Lihat Analisis</a>`;
+ <a href="analisis.html">Lihat Analisis</a> <a href="soal.html?set=1">Kelola Soal (trainer)</a>`;
+ window.scrollTo(0,0);
+}
+
+/* ===== MENU UTAMA: 2 KARTU ===== */
+function landing(){
+ DAY=0;const dh=loadDraft('hc');
+ $('app').innerHTML=`<div class="c hero"><h1>Training Pandai Emas</h1>Silakan pilih program training.</div>
+ <div class="card" onclick="onboardMenu()" style="padding:28px 24px">🎓 Training Onboard<div style="font-size:14px;font-weight:normal;margin-top:6px;color:#D9C9A0">Absensi, Pre/Post Test Day 1 & Day 2, Feedback, Handbook OJT, Penilaian Roleplay</div></div>
+ <div class="card" onclick="hcMenu()" style="padding:28px 24px">🤝 Training Handling Complaint${dh?' <span class="tag t-no">ada jawaban belum terkirim</span>':''}<div style="font-size:14px;font-weight:normal;margin-top:6px;color:#D9C9A0">Absensi & selfie, Pre/Post Test, Penilaian Roleplay</div></div>`;
  window.scrollTo(0,0);
 }
 
 /* ===== TES DAY 1 / DAY 2 ===== */
 function pick(d){
  DAY=d;D=null;TICKET='';ID={};ATT={attempt:1,sid:''};
- const dr=loadDraft(d);
+ const dr=loadDraft(d),dq=typeof d==='string'?`'${d}'`:d;
  if(dr){
   $('app').innerHTML=`<div class="c hero"><h1>${esc(TITLES[d])}</h1>Ada jawaban yang belum terkirim di perangkat ini.</div>
   <div class="c">${dr.ID&&dr.ID.name?`Atas nama: <b>${esc(dr.ID.name)}</b> (${esc(dr.ID.type||'-')})<br>`:''}
   Sudah dijawab: <b>${answered(dr.ANS)}${dr.n?' dari '+dr.n:''} soal</b><br><br>
   <div class="err" id="err"></div>
-  <button id="rbtn" onclick="resume()">Lanjutkan Jawaban</button><button class="g" onclick="if(confirm('Hapus jawaban yang tersimpan dan mulai dari awal?')){clearDraft(${d});pick(${d})}">Mulai dari Awal</button>
-  <br><button class="g" onclick="landing()">Kembali</button></div>`;
+  <button id="rbtn" onclick="resume()">Lanjutkan Jawaban</button><button class="g" onclick="if(confirm('Hapus jawaban yang tersimpan dan mulai dari awal?')){clearDraft(${dq});pick(${dq})}">Mulai dari Awal</button>
+  <br><button class="g" onclick="${menuFn()}">Kembali</button></div>`;
   return;
  }
+ if(d==='hc'){hcStart();return}
  tokenScreen();
+}
+async function hcStart(){
+ $('app').innerHTML='<div class="c">Memuat soal...</div>';
+ try{
+  D=await api('getFormDataHC');
+  TICKET='hc.'+(Date.now()+12*3600000)+'.x'; // penanda draft (tanpa token)
+  ANS=D.questions.map(q=>q.multi?[]:-1);
+  const L=lastId();ID={name:L.name||'',batch:L.cabang||'',cabang:L.cabang||''};
+  if(!D.questions.length){$('app').innerHTML=errBox('Soal belum tersedia. Hubungi trainer.','hcMenu()');return}
+  saveDraft();guide();
+ }catch(e){$('app').innerHTML=errBox(e.message,'hcMenu()')}
 }
 function tokenScreen(){
  $('app').innerHTML=`<div class="c hero"><h1>${esc(TITLES[DAY])}</h1>Masukkan token yang dibagikan trainer untuk memulai tes.</div>
  <div class="c"><label class="l">Token Tes *</label>
  <input id="tok" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Contoh: K7MP2Q" style="text-transform:uppercase;letter-spacing:6px;font-size:24px;text-align:center;font-weight:bold">
  <div class="hint">Token terdiri dari 6 karakter (huruf dan angka).</div>
- <div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="tbtn" onclick="enterToken()">Masuk</button></div>`;
+ <div class="err" id="err"></div><button class="g" onclick="onboardMenu()">Kembali</button><button id="tbtn" onclick="enterToken()">Masuk</button></div>`;
  $('tok').onkeydown=e=>{if(e.key==='Enter')enterToken()};
  $('tok').focus();window.scrollTo(0,0);
 }
@@ -212,7 +234,7 @@ async function resume(){
  const dr=loadDraft(DAY);if(!dr){tokenScreen();return}
  $('rbtn').disabled=true;$('err').textContent='Memuat soal...';
  try{
-  D=await api('resumeForm',DAY,dr.ticket);TICKET=dr.ticket;
+  D=DAY==='hc'?await api('getFormDataHC'):await api('resumeForm',DAY,dr.ticket);TICKET=dr.ticket;
   ID=dr.ID||{};ATT=dr.ATT||{attempt:1,sid:''};
   const ok=Array.isArray(dr.ANS)&&dr.ANS.length===D.questions.length&&dr.ANS.every((a,i)=>Array.isArray(a)===!!D.questions[i].multi);
   ANS=ok?dr.ANS:D.questions.map(q=>q.multi?[]:-1);
@@ -229,11 +251,22 @@ function guide(){
  <ul><li>Untuk Pre-Test, jawablah sesuai dengan pengetahuan yang Anda miliki sebelum mengikuti pelatihan.</li>
  <li>Untuk Post Test, jawablah berdasarkan materi yang telah dipelajari selama pelatihan.</li>
  <li>Jawaban tersimpan otomatis di perangkat ini. Jika HP mati atau sinyal putus, buka lagi link ini dan pilih <b>Lanjutkan Jawaban</b>.</li></ul>
- Pastikan seluruh pertanyaan telah dijawab sebelum mengirimkan formulir.<br><br>
- <button class="g" onclick="landing()">Kembali</button><button onclick="identity()">Lanjut</button></div>`;
+ Pastikan seluruh pertanyaan telah dijawab sebelum mengirimkan formulir.${DAY==='hc'?`<br>Post Test dapat dikerjakan maksimal <b>${D.maxPost}x</b>. Nilai = persentase jawaban benar (0–100).`:''}<br><br>
+ <button class="g" onclick="${menuFn()}">Kembali</button><button onclick="identity()">Lanjut</button></div>`;
  window.scrollTo(0,0);
 }
 function identity(){
+ if(DAY==='hc'){
+  $('app').innerHTML=`<div class="c"><h1>Data Diri</h1><b>${esc(D.title)}</b>
+  <label class="l">Nama Peserta *</label>${sel('name',D.people.map(p=>p.name),'Pilih nama',ID.name)}
+  <label class="l">Cabang *</label>${sel('cab',D.cabang,'Pilih cabang',ID.cabang)}
+  <label class="l">Jenis Tes *</label>${sel('type',D.types,'Pilih jenis tes',ID.type)}
+  <div class="hint">Nama tidak ada di daftar? Pastikan nama Anda sudah ada di jadwal training.</div>
+  <div class="err" id="err"></div>
+  <button class="g" onclick="guide()">Kembali</button><button id="nx" onclick="toQuestions()">Lanjut</button></div>`;
+  $('name').onchange=()=>{const p=D.people.find(x=>x.name===$('name').value);if(p&&p.cabang)$('cab').value=p.cabang};
+  window.scrollTo(0,0);return;
+ }
  $('app').innerHTML=`<div class="c"><h1>Data Diri</h1><b>${esc(D.title)}</b>
  <label class="l">Email Address *</label><input id="email" type="email" placeholder="email@contoh.com" value="${esc(ID.email||'')}">
  <label class="l">Nama Lengkap *</label>${sel('name',D.people.map(p=>p.name),'Pilih nama',ID.name)}
@@ -247,6 +280,20 @@ function identity(){
 }
 async function toQuestions(){
  const prevType=ID.type,prevName=ID.name;
+ if(DAY==='hc'){
+  ID={name:$('name').value,cabang:$('cab').value,batch:$('cab').value,type:$('type').value};
+  if(!ID.name||!ID.cabang||!ID.type){$('err').textContent='Lengkapi nama, cabang, dan jenis tes.';return}
+  if(prevType!==ID.type||prevName!==ID.name){ATT={attempt:1,sid:''}}
+  rememberId();
+  if(!isPost()){saveDraft();questions();return}
+  $('nx').disabled=true;$('err').textContent='Memeriksa data...';
+  try{
+   const r=await api('checkAttemptHC',ID.name,ID.type);
+   if(!r.ok){$('err').textContent=r.msg;$('nx').disabled=false;return}
+   ATT={attempt:r.attempt,sid:ATT.sid||''};saveDraft();questions();
+  }catch(e){$('err').textContent=e.message;$('nx').disabled=false}
+  return;
+ }
  ID={email:$('email').value.trim(),name:$('name').value,batch:$('batch').value,type:$('type').value};
  if(!/^\S+@\S+\.\S+$/.test(ID.email)){$('err').textContent='Email tidak valid.';return}
  if(!ID.name||!ID.batch||!ID.type){$('err').textContent='Lengkapi semua data diri.';return}
@@ -290,7 +337,8 @@ async function send(){
  if(!ATT.sid){ATT.sid=newId();saveDraft()} // ID kiriman tetap sama saat kirim ulang -> tidak tercatat dobel
  SENDING=true;$('btn').disabled=true;$('err').textContent='Mengirim jawaban, mohon tunggu dan jangan tutup halaman...';
  try{
-  const r=await api('submitForm',{day:DAY,ticket:TICKET,sid:ATT.sid,email:ID.email,name:ID.name,batch:ID.batch,type:ID.type,answers:ANS});
+  const r=DAY==='hc'?await api('submitFormHC',{sid:ATT.sid,name:ID.name,cabang:ID.cabang,type:ID.type,answers:ANS})
+   :await api('submitForm',{day:DAY,ticket:TICKET,sid:ATT.sid,email:ID.email,name:ID.name,batch:ID.batch,type:ID.type,answers:ANS});
   SENDING=false;result(r);
  }catch(e){
   SENDING=false;$('err').textContent=e.message;$('btn').disabled=false;$('btn').textContent='Kirim Lagi';
@@ -314,7 +362,7 @@ function result(r){
  }
  const att=r.post&&r.attempt>1?` | Percobaan ke-${r.attempt}`:'';
  let h=`<div class="c hero"><h1>Hasil Tes ✅ Tersimpan</h1>${esc(D.title)}<br>${esc(ID.name)} | ${esc(ID.batch)} | ${esc(ID.type)}${att}</div>
- <div class="c" style="text-align:center"><div>Nilai Anda</div><div class="score">${r.score}</div>
+ <div class="c" style="text-align:center"><div>Nilai Anda</div><div class="score">${r.score}${DAY==='hc'?'%':''}</div>
  <p><span class="tag t-ok">Benar: ${r.correct}</span> <span class="tag t-no">Salah: ${r.wrong}</span></p>${msg}</div>`;
  h+=r.review.map(x=>`<div class="c res"><b>${x.no}. ${esc(x.q)}</b> <span class="tag ${x.ok?'t-ok':'t-no'}">${x.ok?'Benar':'Salah'}</span>`+
   x.opts.map((o,j)=>{const p=x.pickedIdx.includes(j),good=x.okIdx.includes(j);
@@ -322,7 +370,7 @@ function result(r){
    const note=p?(good?' ✔ (jawaban Anda, benar)':' ✘ (jawaban Anda, salah)'):'';
    return `<div class="opt ${cls}"><span>${esc(o)}${note}</span></div>`}).join('')+
   (x.multi&&!x.ok?'<div class="hint">Jawaban belum lengkap atau ada yang kurang tepat.</div>':'')+`</div>`).join('');
- h+=`<button onclick="landing()">Kembali ke Awal</button><button class="g" onclick="feedback()">Isi Feedback Training</button>`;
+ h+=DAY==='hc'?`<button onclick="hcMenu()">Kembali ke Menu</button>`:`<button onclick="onboardMenu()">Kembali ke Awal</button><button class="g" onclick="feedback()">Isi Feedback Training</button>`;
  $('app').innerHTML=h;window.scrollTo(0,0);
 }
 
@@ -344,7 +392,7 @@ function roleplay(){
  if(RP.pin){rpLoad();return}
  $('app').innerHTML=`<div class="c hero"><h1>Form Penilaian Roleplay</h1>Diisi oleh trainer / penilai saat sesi role play.</div>
  <div class="c"><label class="l">PIN Penilai *</label><input id="rpin" type="password" inputmode="numeric" placeholder="Masukkan PIN">
- <div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="rpb" onclick="RP.pin=$('rpin').value.trim();if(RP.pin)rpLoad()">Masuk</button></div>`;
+ <div class="err" id="err"></div><button class="g" onclick="onboardMenu()">Kembali</button><button id="rpb" onclick="RP.pin=$('rpin').value.trim();if(RP.pin)rpLoad()">Masuk</button></div>`;
  $('rpin').onkeydown=e=>{if(e.key==='Enter')$('rpb').click()};$('rpin').focus();
 }
 async function rpLoad(keep){
@@ -373,7 +421,7 @@ function rpForm(keep){
  RPK.map((c,i)=>`<div class="c q" id="rk${i}"><b>${esc(c.t)}</b>`+c.d.map((d,j)=>`<div class="opt" onclick="rpSc(${i},${j+1})"><span><b>${RPL[j]}</b><br><small>${esc(d)}</small></span></div>`).join('')+`</div>`).join('')+
  `<div class="c" style="text-align:center"><div>Total</div><div class="score" id="rtot">0 / ${RPMAX}</div><div id="rkat" class="hint">Belum lengkap</div></div>
  <div class="c"><label class="l">Hal yang Perlu Diperbaiki</label><textarea id="rcat" rows="3" placeholder="Catatan untuk peserta (opsional)"></textarea></div>
- <div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="rbtn" onclick="rpSend()">Kirim Penilaian</button>`;
+ <div class="err" id="err"></div><button class="g" onclick="onboardMenu()">Kembali</button><button id="rbtn" onclick="rpSend()">Kirim Penilaian</button>`;
  if(RP.sk)rpSk(RP.sk);
  $('rn').onchange=()=>{const v=$('rn').value,o=v.indexOf('Lainnya')===0;$('rnx').style.display=o?'block':'none';$('rbx').style.display=o?'block':'none';
   const p=P.people.find(x=>x.name===v);if(p&&p.batch)$('rb').value=p.batch};
@@ -405,7 +453,7 @@ async function rpSend(){
   RP.keep=keep;
   $('app').innerHTML=`<div class="c"><h1>Penilaian Tersimpan ✅</h1>${esc(r.name)} | ${esc(r.batch)} | Skenario ${esc(r.skenario)}
   <div class="score">${r.total} / ${r.max||RPMAX}</div><b>${r.pct}% — ${esc(r.kategori)}</b><br><br>
-  <button onclick="rpForm(RP.keep)">Nilai Peserta Berikutnya</button><button class="g" onclick="rpResults()">📋 Lihat Hasil Penilaian</button><button class="g" onclick="landing()">Kembali ke Awal</button></div>`;
+  <button onclick="rpForm(RP.keep)">Nilai Peserta Berikutnya</button><button class="g" onclick="rpResults()">📋 Lihat Hasil Penilaian</button><button class="g" onclick="onboardMenu()">Kembali ke Awal</button></div>`;
   window.scrollTo(0,0);
  }catch(e){$('err').textContent=e.message;$('rbtn').disabled=false;$('rbtn').textContent='Kirim Lagi';
   if(/PIN/.test(e.message)){try{sessionStorage.removeItem('pe_rp_pin')}catch(x){}}}
@@ -465,6 +513,293 @@ function rpDraw(){
   </div></div>`}).join(''):'<div class="c">Belum ada penilaian yang cocok dengan filter.</div>';
 }
 
+/* =====================================================================
+   ===================== TRAINING HANDLING COMPLAINT ===================
+   ===================================================================== */
+let HCD=null,HC_REQ=null;
+function fetchHC(){
+ if(!HC_REQ)HC_REQ=apiBg('getHCData').then(r=>{HC_REQ=null;HCD=r;setLS('pe_hc',r);return r},e=>{HC_REQ=null;throw e});
+ return HC_REQ;
+}
+async function withHC(cb,back){
+ if(!HCD)HCD=getLS('pe_hc');
+ if(HCD){cb();fetchHC().catch(()=>{});return}
+ $('app').innerHTML='<div class="c">Memuat jadwal peserta...</div>';
+ try{await fetchHC();cb()}catch(e){$('app').innerHTML=errBox(e.message,back||'hcMenu()')}
+}
+const pinGet=()=>{try{return sessionStorage.getItem('pe_rp_pin')||''}catch(e){return ''}};
+const pinSet=v=>{try{v?sessionStorage.setItem('pe_rp_pin',v):sessionStorage.removeItem('pe_rp_pin')}catch(e){}};
+function askPin(title,next,back){
+ if(pinGet()){next();return}
+ $('app').innerHTML=`<div class="c hero"><h1>${esc(title)}</h1>Khusus trainer. Masukkan PIN.</div>
+ <div class="c"><label class="l">PIN Trainer *</label><input id="hpin" type="password" inputmode="numeric" placeholder="Masukkan PIN">
+ <div class="err" id="err"></div><button class="g" onclick="${back||'hcMenu()'}">Kembali</button><button id="hpb">Masuk</button></div>`;
+ const go=()=>{const v=$('hpin').value.trim();if(!v)return;pinSet(v);next()};
+ $('hpb').onclick=go;$('hpin').onkeydown=e=>{if(e.key==='Enter')go()};$('hpin').focus();
+}
+function pinFail(e,retry){if(/PIN/.test(e.message)){pinSet('');$('app').innerHTML=errBox(e.message,retry)}else $('app').innerHTML=errBox(e.message,'hcMenu()')}
+
+function hcMenu(){
+ DAY=0;const dh=loadDraft('hc');
+ $('app').innerHTML=`<div class="c hero"><h1>Training Handling Complaint</h1>Silakan pilih menu.<br><button class="g" style="margin-top:10px" onclick="landing()">← Semua Training</button></div>
+ <div class="card" onclick="hcAbsen()">1. Absensi Kehadiran & Selfie</div>
+ <div class="card" onclick="pick('hc')">2. Pre Test / Post Test Handling Complaint${dh?' <span class="tag t-no">ada jawaban belum terkirim</span>':''}</div>
+ <div class="card" onclick="rphMenu()">3. Form Penilaian Roleplay Handling Complaint</div>
+ <div class="card" onclick="askPin('Laporan Kehadiran',hcReport)">4. Laporan Kehadiran <small style="font-weight:normal">(khusus trainer)</small></div>
+ <a href="soal.html?set=hc">Kelola Soal (trainer)</a>`;
+ window.scrollTo(0,0);
+ fetchHC().catch(()=>{});
+}
+const dayLabel=d=>d?`${d.label}${d.tanggal?' — '+d.tanggal:''}`:'';
+
+/* ----- Absensi + selfie ----- */
+let HA={status:''};
+function hcAbsen(){
+ HA={status:''};
+ withHC(()=>{
+  const L=lastId(),me=HCD.people.find(p=>p.name===L.name);
+  $('app').innerHTML=`<div class="c hero"><h1>Absensi Training Handling Complaint</h1>Konfirmasi kehadiran dan kirim foto selfie di lokasi training.</div>
+  <div class="c"><label class="l">Nama Peserta *</label>${sel('han',HCD.people.map(p=>p.name),'Pilih nama',me?me.name:'')}
+  <label class="l">Cabang *</label>${sel('hac',HCD.cabang,'Pilih cabang',me?me.cabang:'')}
+  <label class="l">Hari Training *</label><select id="had"><option value="">Pilih hari</option>${HCD.days.map(d=>`<option value="${d.day}" ${me&&me.day===d.day?'selected':''}>${esc(dayLabel(d))}</option>`).join('')}</select>
+  <label class="l">Keterangan Kehadiran *</label>
+  <div class="rate">${['Hadir','Izin','Sakit','Tidak Hadir'].map(x=>`<div class="rt hs" data-v="${x}" onclick="haStatus('${x}')" style="font-size:15px;padding:12px 4px">${x}</div>`).join('')}</div>
+  <div id="haphoto" style="display:none"><label class="l">Foto Selfie *</label><input type="file" id="haf" accept="image/*" capture="user"><div class="hint">Ambil selfie di lokasi training. Ukuran foto dikecilkan otomatis.</div></div>
+  <div id="haket" style="display:none"><label class="l">Alasan / Keterangan *</label><textarea id="hak" rows="2" placeholder="Contoh: sakit demam, izin acara keluarga, tukar jadwal ke hari ..."></textarea></div>
+  <div class="err" id="err"></div><button class="g" onclick="hcMenu()">Kembali</button><button id="habtn" onclick="haSend()">Kirim Absensi</button></div>`;
+  $('han').onchange=()=>{const p=HCD.people.find(x=>x.name===$('han').value);if(p){$('hac').value=p.cabang;$('had').value=p.day}};
+  window.scrollTo(0,0);
+ });
+}
+function haStatus(v){
+ HA.status=v;document.querySelectorAll('.hs').forEach(el=>el.classList.toggle('on',el.dataset.v===v));
+ $('haphoto').style.display=v==='Hadir'?'block':'none';$('haket').style.display=v==='Hadir'?'none':'block';
+}
+async function haSend(){
+ const name=$('han').value,cabang=$('hac').value,day=$('had').value;
+ if(!name||!cabang||!day){$('err').textContent='Lengkapi nama, cabang, dan hari training.';return}
+ if(!HA.status){$('err').textContent='Pilih keterangan kehadiran.';return}
+ const ket=$('hak').value.trim();
+ if(HA.status!=='Hadir'&&!ket){$('err').textContent='Tuliskan alasan/keterangan.';return}
+ $('habtn').disabled=true;let photo=null;
+ if(HA.status==='Hadir'){
+  const f=$('haf').files[0];
+  if(!f){$('err').textContent='Foto selfie wajib diupload.';$('habtn').disabled=false;return}
+  if(f.size>15*1024*1024){$('err').textContent='Ukuran foto maksimal 15 MB.';$('habtn').disabled=false;return}
+  $('err').textContent='Memproses foto...';
+  try{photo=await compress(f)}catch(e){$('err').textContent=e.message;$('habtn').disabled=false;return}
+ }
+ $('err').textContent='Mengirim...';
+ try{
+  const r=await api('submitAbsensiHC',{name:name,cabang:cabang,day:Number(day),status:HA.status,keterangan:ket,photo:photo});
+  ID.name=name;ID.cabang=cabang;rememberId();
+  $('app').innerHTML=`<div class="c"><h1>Absensi Tercatat ✅</h1>${esc(r.name)} | ${esc(cabang)}<br>${esc(r.hari)}${r.tanggal?' — '+esc(r.tanggal):''}: <b>${esc(r.status)}</b><br><br><button onclick="hcMenu()">Kembali ke Menu</button></div>`;
+  window.scrollTo(0,0);
+ }catch(e){$('err').textContent=e.message;$('habtn').disabled=false}
+}
+
+/* ----- Laporan kehadiran (PIN) ----- */
+let HRP=null,HRD=1;
+const STC={'Hadir':'#16A34A','Izin':'#2563EB','Sakit':'#D97706','Tidak Hadir':'#DC2626','Belum Absen':'#9A8F7A'};
+async function hcReport(){
+ $('app').innerHTML='<div class="c">Memuat laporan kehadiran...</div>';
+ try{HRP=await api('getAbsensiHCReport',pinGet());if(!HRP.days.some(d=>d.day===HRD))HRD=(HRP.days[0]||{}).day||1;hcReportDraw()}
+ catch(e){pinFail(e,"askPin('Laporan Kehadiran',hcReport)")}
+}
+function hcReportDraw(){
+ const d=HRP.days.find(x=>x.day===HRD)||{list:[],count:{}};
+ $('app').innerHTML=`<div class="c hero"><h1>Laporan Kehadiran</h1>Training Handling Complaint<br>
+ <button style="margin-top:10px" onclick="hcMenu()">← Menu</button><button class="g" onclick="hcReport()">↻ Refresh</button></div>
+ <div class="c"><div class="rate" style="flex-wrap:wrap">${HRP.days.map(x=>`<div class="rt ${x.day===HRD?'on':''}" onclick="HRD=${x.day};hcReportDraw()" style="font-size:14px;padding:8px 4px;min-width:80px">${esc(x.label)}<small>${esc(x.tanggal)}</small></div>`).join('')}</div>
+ <div style="text-align:center;margin-top:8px">${Object.keys(STC).filter(k=>d.count[k]).map(k=>`<span class="tag" style="background:${STC[k]};margin:2px;display:inline-block">${k}: ${d.count[k]}</span>`).join('')}
+ <div class="hint">Terjadwal ${d.list.filter(x=>x.jadwal).length} orang</div></div></div>`+
+ (d.list.length?d.list.map(x=>`<div class="c" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+  <div><b>${esc(x.name)}</b><div class="hint" style="color:#6B5F48">${esc(x.cabang)}${x.jadwal?'':' · <b>di luar jadwal hari ini</b>'}${x.waktu?' · absen '+esc(x.waktu):''}</div>
+  ${x.ket?`<div style="font-size:13px">${esc(x.ket)}</div>`:''}</div>
+  <div style="text-align:right"><span class="tag" style="background:${STC[x.status]||'#6B5F48'}">${esc(x.status)}</span>${x.foto?`<br><a href="${esc(x.foto)}" target="_blank" rel="noopener" style="font-size:13px">Lihat selfie</a>`:''}</div></div></div>`).join('')
+  :'<div class="c">Belum ada peserta di hari ini.</div>');
+ window.scrollTo(0,0);
+}
+
+/* ----- Roleplay HC: rekam waktu T0–T5 + hasil penilaian ----- */
+const RPH_T=[['T0','Mulai kunjungan','Peserta/nasabah mulai masuk'],['T1','Mulai disapa','Staf mulai menyapa; terutama jika ada waktu tunggu'],['T2','Mulai taksir','Proses taksir dimulai'],['T3','Mulai penawaran','Staf mulai menawarkan harga'],['T4','Mulai negosiasi','Negosiasi / keberatan dimulai'],['T5','Selesai','Setelah ucapan terima kasih']];
+const RPH_S=[
+ {s:'S1 Greeting & Grooming',items:[
+  {k:'Q1',t:'Seragam, kerapian, tata rias',type:'s',d:['Tidak berseragam atau seragam kotor/kusut; tanpa name tag; penampilan tidak rapi','Seragam lengkap tetapi kusut atau atribut kurang; rambut atau tata rias kurang rapi','Seragam lengkap dan bersih, name tag ada, penampilan rapi standar','Seragam rapi dan disetrika, name tag terlihat, rambut dan tata rias rapi; konsisten di semua staf','Semua kriteria skor 4, sangat terawat dan profesional, termasuk satpam (jika ada)']},
+  {k:'Q2',t:'Kehangatan & keceriaan saat menyapa',type:'s',d:['Tidak menyapa, atau menyapa tanpa melihat; nada ketus','Menyapa datar sekadarnya, tanpa senyum atau kontak mata','Menyapa sopan dengan senyum dan salam standar','Ramah, ada kontak mata, menanyakan kebutuhan, mempersilakan duduk','Hangat dan personal (menyebut nama setelah tahu, small talk ringan); nasabah langsung merasa nyaman']},
+  {k:'C1',t:'Berdiri & menyapa < 15 detik',type:'yn'}]},
+ {s:'S2 Appraisal',items:[
+  {k:'Q3',t:'Engagement dengan nasabah selama proses taksir',type:'s',d:['Staf diam atau sibuk dengan HP; nasabah dibiarkan tanpa informasi','Interaksi minim, staf hanya menjawab jika ditanya','Sesekali menginformasikan proses yang sedang dilakukan','Aktif menjelaskan tahapan (cek kadar, timbang), mengajak nasabah melihat proses, menawarkan minum','Transparan menunjukkan alat dan hasil uji, memberi edukasi singkat, menggali kebutuhan nasabah lalu memakainya saat penawaran']},
+  {k:'C2',t:'Menginformasikan estimasi waktu tunggu',type:'yn'}]},
+ {s:'S3 Offering',items:[
+  {k:'Q4',t:'Penawaran PERHIASAN dijelaskan jelas (kadar, berat, harga, potongan)',type:'s',need:'Emas Perhiasan',d:['Hanya menyebut angka tanpa dasar perhitungan','Hanya sebagian komponen dijelaskan (misalnya berat saja); penjelasan membingungkan','Kadar, berat, dan harga per gram dijelaskan; potongan disebut tetapi kurang jelas','Lengkap (kadar, berat, harga per gram, potongan, total) dan mudah dipahami','Semua kriteria skor 4, ditambah hitungan ditunjukkan di kertas atau layar, dibandingkan dengan harga acuan hari ini, dan pertanyaan dijawab dengan yakin']},
+  {k:'Q5',t:'Penawaran LM dijelaskan jelas (merek, tahun, kondisi kemasan/sertifikat, harga)',type:'s',need:'Logam Mulia',d:['Hanya menyebut angka; tidak menyinggung kondisi LM','Menyebut merek atau harga saja; tidak menjelaskan pengaruh kondisi LM','Menjelaskan merek, berat, dan harga buyback','Lengkap: merek, tahun, kondisi kemasan dan sertifikat, serta pengaruhnya terhadap harga','Semua kriteria skor 4, ditambah hitungan ditunjukkan di kertas atau layar, dibandingkan dengan harga acuan hari ini, dan pertanyaan dijawab dengan yakin']},
+  {k:'C3',t:'Mengecek pemahaman nasabah atas penawaran',type:'yn'},
+  {k:'Q6',t:'Skill negosiasi / handling keberatan / mencegah batal',type:'s',na:true,d:['Langsung menerima pembatalan tanpa upaya, atau sebaliknya defensif dan memaksa','Upaya minim ("ya sudah, kalau berubah pikiran datang lagi")','Menanyakan alasan batal dan menjelaskan ulang harga','Menggali alasan; menjelaskan nilai lebih (harga kompetitif, proses cepat, transfer instan, keamanan); menawarkan opsi sesuai kewenangan (cek ulang harga, eskalasi ke atasan)','Semua kriteria skor 4 dengan gaya konsultatif dan tidak memaksa; menawarkan alternatif (jual sebagian, beli LM); nasabah merasa ingin lanjut. Jika tetap batal, ditutup positif (memberi kontak, mengundang kembali)']},
+  {k:'R1',t:'Berhasil di-retain setelah keberatan? (nasabah lanjut transaksi)',type:'yn',dep:'Q6'}]},
+ {s:'S4 Penawaran Beli Logam Mulia',items:[
+  {k:'Q7',t:'Edukasi nasabah & pitching Logam Mulia',type:'s',d:['Tidak ada penawaran LM; saat ditanya menjawab tidak tahu atau salah','Hanya menjawab pertanyaan LM seadanya, tanpa inisiatif menawarkan','Menawarkan LM dan menjelaskan harga serta pecahan dasar','Proaktif menawarkan LM sesuai kebutuhan nasabah; menjelaskan manfaat (investasi, sertifikat, buyback); jawaban akurat','Pitching konsultatif berdasarkan kebutuhan yang digali, membandingkan perhiasan vs LM; nasabah tertarik tanpa merasa dipaksa']}]},
+ {s:'S5 Closing',items:[
+  {k:'Q9',t:'Kehangatan saat closing',type:'s',d:['Tidak ada penutupan; nasabah dibiarkan pergi begitu saja','Penutupan datar sekadarnya','Hanya mengucapkan terima kasih dengan sopan dan senyum, tanpa menjelaskan bukti transaksi / resi','Terima kasih yang hangat, merangkum transaksi atau memberi bukti','Semua kriteria skor 4, ditambah personal (menyebut nama) dan mengundang kembali; kesan sangat positif sampai nasabah keluar']},
+  {k:'C4',t:'Menanyakan apakah ada bantuan/penjelasan tambahan',type:'yn'},
+  {k:'C5',t:'Berdiri & mengucapkan "Terima kasih Pak/Bu semoga pelayanan kami menyenangkan"',type:'yn'}]}
+];
+const RPH_BARANG=['Emas Perhiasan','Logam Mulia'];
+const fmtClock=ms=>{const d=new Date(ms),z=n=>String(n).padStart(2,'0');return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())};
+const fmtDur=ms=>{const s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+function rphMenu(){
+ $('app').innerHTML=`<div class="c hero"><h1>Penilaian Roleplay Handling Complaint</h1>Langkah: 1) Rekam waktu roleplay → 2) Isi hasil penilaian.<br><button class="g" style="margin-top:10px" onclick="hcMenu()">← Menu</button></div>
+ <div class="card" onclick="rphStart()">1. Rekam Waktu Roleplay${getLS('pe_rph')?' <span class="tag t-no">ada rekaman belum disimpan</span>':''}</div>
+ <div class="card" onclick="rphPick()">2. Hasil Penilaian</div>
+ <div class="card" onclick="askPin('Rekap Penilaian Roleplay',rphResults,'rphMenu()')">3. Rekap Hasil Penilaian <small style="font-weight:normal">(khusus trainer)</small></div>`;
+ window.scrollTo(0,0);
+}
+/* Slide 1: data peserta */
+let RV=null;
+function rphStart(){
+ RV=getLS('pe_rph');
+ withHC(()=>{
+  if(RV&&RV.times&&RV.times.T0){rphTimer();return}
+  RV=RV||{name:'',cabang:'',barang:[],times:{},sid:newId()};
+  $('app').innerHTML=`<div class="c hero"><h1>Rekam Waktu Roleplay</h1>Slide 1 dari 2 · Data peserta</div>
+  <div class="c"><label class="l">Nama Peserta *</label>${sel('rvn',HCD.people.map(p=>p.name),'Pilih nama peserta yang roleplay',RV.name)}
+  <label class="l">Cabang *</label>${sel('rvc',HCD.cabang,'Pilih cabang',RV.cabang)}
+  <label class="l">Barang yang Dibawa *</label><div class="hint">Boleh pilih keduanya.</div>
+  <div class="rate">${RPH_BARANG.map(b=>`<div class="rt rb ${RV.barang.includes(b)?'on':''}" data-v="${b}" onclick="rvBarang('${b}')" style="font-size:15px;padding:14px 6px">${b}</div>`).join('')}</div>
+  <div class="err" id="err"></div><button class="g" onclick="rphMenu()">Kembali</button><button onclick="rvNext()">Next →</button></div>`;
+  $('rvn').onchange=()=>{const p=HCD.people.find(x=>x.name===$('rvn').value);if(p)$('rvc').value=p.cabang};
+  window.scrollTo(0,0);
+ },'rphMenu()');
+}
+function rvBarang(b){const i=RV.barang.indexOf(b);i>=0?RV.barang.splice(i,1):RV.barang.push(b);document.querySelectorAll('.rb').forEach(el=>el.classList.toggle('on',RV.barang.includes(el.dataset.v)))}
+function rvNext(){
+ RV.name=$('rvn').value;RV.cabang=$('rvc').value;
+ if(!RV.name||!RV.cabang){$('err').textContent='Pilih nama peserta dan cabang.';return}
+ if(!RV.barang.length){$('err').textContent='Pilih barang yang dibawa.';return}
+ setLS('pe_rph',RV);rphTimer();
+}
+/* Slide 2: tombol T0–T5 */
+let RVT=null;
+function rphTimer(){
+ clearInterval(RVT);
+ const t=RV.times,next=RPH_T.find(x=>!t[x[0]]),t0=t.T0;
+ $('app').innerHTML=`<div class="c hero"><h1>Rekam Waktu Roleplay</h1>Slide 2 dari 2 · ${esc(RV.name)} · ${esc(RV.cabang)} · ${esc(RV.barang.join(' & '))}</div>
+ <div class="c" style="text-align:center"><div class="hint">Durasi berjalan</div><div class="score" id="rvclock">${t0?fmtDur((t.T5||Date.now())-t0):'0:00'}</div></div>
+ <div class="c">${RPH_T.map(([k,lab,ds])=>{const v=t[k],isNext=next&&next[0]===k;
+  return `<div class="opt ${v?'sel':''}" style="align-items:center;justify-content:space-between;${isNext?'border:2px solid #B99753':''}" ${isNext?`onclick="rvTap('${k}')"`:''}>
+   <span><b>${k}</b> ${lab}<br><small style="color:#6B5F48">${ds}</small></span>
+   <span style="white-space:nowrap;font-weight:bold">${v>0?fmtClock(v)+(t0&&k!=='T0'?`<br><small>+${fmtDur(v-t0)}</small>`:''):v===-1?'<small>dilewati</small>':(isNext?'<span class="tag" style="background:#B99753">Ketuk</span>':'—')}</span></div>`}).join('')}
+  ${next&&next[0]!=='T0'&&next[0]!=='T5'?`<button class="g" onclick="rvSkip('${next[0]}')">Lewati ${next[0]}</button>`:''}
+  ${t0?`<button class="g" onclick="rvUndo()">↶ Batalkan langkah terakhir</button>`:''}</div>
+ <div class="err" id="err"></div>
+ <button class="g" onclick="if(confirm('Hapus rekaman waktu ini?')){setLS('pe_rph',null);RV=null;clearInterval(RVT);rphMenu()}">Batal</button>
+ ${t.T5?`<button id="rvsave" onclick="rvSave()">Simpan & Isi Hasil Penilaian →</button>`:''}`;
+ if(t0&&!t.T5)RVT=setInterval(()=>{const c=$('rvclock');if(c)c.textContent=fmtDur(Date.now()-t0);else clearInterval(RVT)},1000);
+ window.scrollTo(0,0);
+}
+function rvTap(k){RV.times[k]=Date.now();setLS('pe_rph',RV);rphTimer()}
+function rvSkip(k){RV.times[k]=-1;setLS('pe_rph',RV);rphTimer()} // -1 = dilewati
+function rvUndo(){const done=RPH_T.filter(x=>RV.times[x[0]]);if(!done.length)return;delete RV.times[done[done.length-1][0]];setLS('pe_rph',RV);rphTimer()}
+async function rvSave(){
+ $('rvsave').disabled=true;$('err').textContent='Menyimpan rekaman waktu...';
+ const times={};RPH_T.forEach(([k])=>{if(RV.times[k]>0)times[k]=RV.times[k]});
+ try{
+  const r=await api('submitRoleplayHCVisit',{sid:RV.sid,name:RV.name,cabang:RV.cabang,barang:RV.barang,times:times});
+  const v={id:r.id,name:RV.name,cabang:RV.cabang,barang:RV.barang.slice(),waktu:fmtClock(RV.times.T0).slice(0,5),durasi:fmtDur(RV.times.T5-RV.times.T0),dinilai:false};
+  setLS('pe_rph',null);RV=null;clearInterval(RVT);
+  rphForm(v);
+ }catch(e){$('err').textContent=e.message;$('rvsave').disabled=false}
+}
+
+/* Hasil Penilaian: pilih kunjungan -> form */
+let RVL=[];
+async function rphPick(){
+ $('app').innerHTML='<div class="c">Memuat daftar roleplay...</div>';
+ try{RVL=(await api('getRoleplayHCVisits')).visits}catch(e){$('app').innerHTML=errBox(e.message,'rphMenu()');return}
+ $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian</h1>Pilih roleplay yang sudah direkam di menu Rekam Waktu.</div>
+ <div class="c"><label class="l">Roleplay *</label><select id="rvs"><option value="">Pilih peserta / roleplay</option>${RVL.map(v=>`<option value="${esc(v.id)}">${esc(v.name)} — ${esc(v.cabang)} — ${esc(v.waktu)}${v.dinilai?' (sudah dinilai)':''}</option>`).join('')}</select>
+ <a href="#" onclick="rphPick();return false" style="font-size:13px">Muat ulang daftar</a>
+ <div class="err" id="err"></div><button class="g" onclick="rphMenu()">Kembali</button><button onclick="const v=RVL.find(x=>x.id===$('rvs').value);if(v)rphForm(v);else $('err').textContent='Pilih roleplay terlebih dahulu.'">Next →</button></div>`;
+ window.scrollTo(0,0);
+}
+let RS={};
+function rphApplies(it,v){if(it.need&&!v.barang.includes(it.need))return false;if(it.dep&&RS[it.dep]==='NA')return false;return true}
+function rphForm(v){
+ RS={};window.RVcur=v;
+ const items=RPH_S.flatMap(s=>s.items);
+ $('app').innerHTML=`<div class="c hero"><h1>Hasil Penilaian</h1><b>${esc(v.name)}</b> · ${esc(v.cabang)}<br>Barang: ${esc(v.barang.join(' & '))} · Durasi ${esc(v.durasi||'-')}${v.dinilai?'<br><span class="tag t-no">Sudah pernah dinilai — kiriman baru akan menimpa nilai sebelumnya</span>':''}</div>`+
+ RPH_S.map(sec=>`<div class="c"><h1 style="font-size:18px">${esc(sec.s)}</h1>`+sec.items.map(it=>`<div class="q" id="ri_${it.k}" style="border-top:1px solid #EFE7D6;padding:10px 0">
+  <span class="tag" style="background:#39352D">${it.k}</span> <b>${esc(it.t)}</b>
+  <div id="rin_${it.k}"></div>
+  <div class="rate" style="margin:8px 0">${it.type==='s'?[1,2,3,4,5].concat(it.na?['NA']:[]).map(n=>`<div class="rt rs" data-k="${it.k}" data-v="${n}" onclick="rsSet('${it.k}','${n}')" style="font-size:18px;padding:8px 2px">${n==='NA'?'N/A':n}</div>`).join('')
+   :['Ya','Tidak'].map(n=>`<div class="rt rs" data-k="${it.k}" data-v="${n}" onclick="rsSet('${it.k}','${n}')" style="font-size:16px;padding:10px 4px">${n}</div>`).join('')}</div>
+  ${it.d?`<details><summary class="hint" style="cursor:pointer">Lihat keterangan skala 1–5</summary><ol style="margin:6px 0;padding-left:20px;font-size:13px">${it.d.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:''}
+ </div>`).join('')+`</div>`).join('')+
+ `<div class="c"><label class="l" style="margin-top:0">Hasil Penilaian (catatan)</label><textarea id="rcat" rows="3" placeholder="Apa yang dilihat dan didengar: ucapan, sikap, hal yang perlu diperbaiki"></textarea></div>
+ <div class="c" style="text-align:center"><div class="hint">Nilai sementara</div><div class="score" id="rnil">-</div><div id="rprog" class="hint"></div></div>
+ <div class="err" id="err"></div><button class="g" onclick="rphPick()">Kembali</button><button id="rsbtn" onclick="rsSend()">Kirim Hasil Penilaian</button>`;
+ rsRefresh();window.scrollTo(0,0);
+}
+function rsSet(k,v){RS[k]=v;rsRefresh();const el=$('ri_'+k);if(el)el.classList.remove('miss')}
+function rsRefresh(){
+ const v=window.RVcur;let pts=0,n=0,ya=0,yn=0,need=0,done=0;
+ RPH_S.flatMap(s=>s.items).forEach(it=>{
+  const on=rphApplies(it,v),box=$('ri_'+it.k);
+  box.style.opacity=on?1:.45;box.querySelectorAll('.rs').forEach(el=>{el.classList.toggle('on',on&&RS[it.k]===el.dataset.v);el.style.pointerEvents=on?'':'none'});
+  $('rin_'+it.k).innerHTML=on?'':`<div class="hint">Tidak berlaku: ${it.need?'tidak membawa '+esc(it.need):'Q6 = N/A'}.</div>`;
+  if(!on)return;need++;const x=RS[it.k];if(x!==undefined)done++;
+  if(it.type==='s'&&x&&x!=='NA'){pts+=Number(x);n++}
+  if(it.type==='yn'&&it.k[0]==='C'&&x){yn++;if(x==='Ya')ya++}
+ });
+ const tot=n+yn;$('rnil').textContent=tot?Math.round((pts+5*ya)/(5*tot)*100)+'%':'-';
+ $('rprog').textContent=`${done} dari ${need} isian terisi`;
+}
+async function rsSend(){
+ const v=window.RVcur;let miss=null;
+ RPH_S.flatMap(s=>s.items).forEach(it=>{if(rphApplies(it,v)&&RS[it.k]===undefined){if(!miss)miss=it.k;$('ri_'+it.k).classList.add('miss')}});
+ if(miss){$('err').textContent='Masih ada penilaian yang belum diisi (ditandai merah).';$('ri_'+miss).scrollIntoView({behavior:'smooth',block:'center'});return}
+ $('rsbtn').disabled=true;$('err').textContent='Mengirim...';
+ try{
+  const r=await api('submitRoleplayHCScore',{id:v.id,scores:RS,catatan:$('rcat').value.trim()});
+  $('app').innerHTML=`<div class="c"><h1>Hasil Penilaian Tersimpan ✅</h1>${esc(r.name)} | ${esc(r.cabang)}
+  <div class="score">${r.nilai}%</div><b>${esc(r.kategori)}</b><br>
+  <div class="hint">Service Quality ${r.sq}% · SOP terpenuhi ${esc(r.sop)}</div><br>
+  <button onclick="rphStart()">Rekam Roleplay Berikutnya</button><button class="g" onclick="rphMenu()">Kembali ke Menu</button></div>`;
+  window.scrollTo(0,0);
+ }catch(e){$('err').textContent=e.message;$('rsbtn').disabled=false;$('rsbtn').textContent='Kirim Lagi'}
+}
+
+/* Rekap (PIN) */
+let RHR=null,RHF={c:'',q:''};
+async function rphResults(){
+ $('app').innerHTML='<div class="c">Memuat rekap...</div>';
+ try{RHR=await api('getRoleplayHCResults',pinGet());rphResDraw(true)}
+ catch(e){pinFail(e,"askPin('Rekap Penilaian Roleplay',rphResults,'rphMenu()')")}
+}
+function rphResDraw(full){
+ if(full){
+  const cabs=Array.from(new Set(RHR.rows.map(r=>r.cabang))).sort();
+  $('app').innerHTML=`<div class="c hero"><h1>Rekap Penilaian Roleplay</h1>Training Handling Complaint, terbaru di atas.<br>
+  <button style="margin-top:10px" onclick="rphMenu()">← Menu</button><button class="g" onclick="rphResults()">↻ Refresh</button></div>
+  <div class="c"><label class="l" style="margin-top:0">Cabang</label>${sel('rhc',cabs,'Semua cabang',RHF.c)}
+  <label class="l">Cari nama</label><input id="rhq" value="${esc(RHF.q)}" placeholder="Ketik nama peserta"></div><div id="rhs"></div><div id="rhl"></div>`;
+  $('rhc').onchange=()=>{RHF.c=$('rhc').value;rphResDraw()};$('rhq').oninput=()=>{RHF.q=$('rhq').value.trim();rphResDraw()};
+ }
+ const q=RHF.q.toLowerCase(),rows=RHR.rows.filter(r=>(!RHF.c||r.cabang===RHF.c)&&(!q||r.name.toLowerCase().includes(q)));
+ const avg=rows.length?Math.round(rows.reduce((a,r)=>a+r.nilai,0)/rows.length):0,cnt={};rows.forEach(r=>cnt[r.kategori]=(cnt[r.kategori]||0)+1);
+ $('rhs').innerHTML=`<div class="c" style="text-align:center"><b style="font-size:22px">${rows.length}</b> dinilai · rata-rata <b style="font-size:22px">${rows.length?avg+'%':'-'}</b><br>${Object.keys(KATC).filter(k=>cnt[k]).map(k=>`<span class="tag" style="background:${KATC[k]};margin:2px;display:inline-block">${esc(k)}: ${cnt[k]}</span>`).join('')}</div>`;
+ $('rhl').innerHTML=rows.length?rows.map(r=>`<div class="c" style="cursor:pointer;padding:14px" onclick="const d=this.querySelector('.rrd');d.style.display=d.style.display==='none'?'block':'none'">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b>${esc(r.name)}</b><div class="hint" style="color:#6B5F48">${esc(r.cabang)} · ${esc(r.barang)} · ${esc(r.waktu)} · ${esc(r.durasi)}</div></div>
+  <div style="text-align:right;white-space:nowrap"><b style="font-size:20px;color:#B99753">${r.nilai}%</b><br><span class="tag" style="background:${KATC[r.kategori]||'#6B5F48'}">${esc(r.kategori)}</span></div></div>
+  <div class="rrd" style="display:none;margin-top:10px;border-top:1px solid #E8E0D0;padding-top:8px;font-size:14px">
+   <div class="hint" style="color:#6B5F48">Service Quality ${esc(r.sq)}% · SOP ${esc(r.sop)}</div>
+   ${r.items.map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(i.k)} ${esc(i.t)}</span><b>${esc(i.v)}</b></div>`).join('')}
+   <div style="margin-top:6px">${r.times.filter(t=>t.v).map(t=>`<span class="tag" style="background:#6B5F48;margin:2px;display:inline-block">${esc(t.k)} ${esc(t.v)}</span>`).join('')}</div>
+   ${r.catatan?`<div style="margin-top:6px;background:#FBF7EE;padding:8px;border-radius:6px"><b>Hasil penilaian:</b> ${esc(r.catatan)}</div>`:''}
+  </div></div>`).join(''):'<div class="c">Belum ada hasil penilaian.</div>';
+}
+
 /* ===== FEEDBACK ===== */
 const RATE=[['Kurang','😞'],['Cukup','😊'],['Baik','😛']];
 const FBQ=[
@@ -495,7 +830,7 @@ function fbForm(){
   if(x.type.includes('t'))h+=`<textarea id="ft${k}" rows="3" placeholder="${esc(x.ph||(x.type==='rt'?'Tambahkan masukan yang kamu nilai yaa':'Tulis jawaban Anda (opsional)'))}"></textarea>`;
   h+=`</div>`;
  });
- h+=`<div class="err" id="err"></div><button class="g" onclick="landing()">Kembali</button><button id="fbtn" onclick="sendFb()">Kirim Feedback</button>`;
+ h+=`<div class="err" id="err"></div><button class="g" onclick="onboardMenu()">Kembali</button><button id="fbtn" onclick="sendFb()">Kirim Feedback</button>`;
  $('app').innerHTML=h;window.scrollTo(0,0);
  $('fn').onchange=()=>{const p=FP.people.find(x=>x.name===$('fn').value);if(p&&p.batch)$('fb').value=p.batch};
 }
@@ -518,7 +853,7 @@ async function sendFb(){
  $('fbtn').disabled=true;$('err').textContent='Mengirim...';
  try{
   await api('submitFeedback',{sid:FB_SID,email:email,name:name,batch:batch,vals:vals});
-  $('app').innerHTML=`<div class="c"><h1>Terima kasih 🙏</h1>Feedback Anda sudah tersimpan dan akan dipakai untuk meningkatkan training berikutnya.<br><br><button onclick="landing()">Kembali ke Awal</button></div>`;
+  $('app').innerHTML=`<div class="c"><h1>Terima kasih 🙏</h1>Feedback Anda sudah tersimpan dan akan dipakai untuk meningkatkan training berikutnya.<br><br><button onclick="onboardMenu()">Kembali ke Awal</button></div>`;
   window.scrollTo(0,0);
  }catch(e){$('err').textContent=e.message;$('fbtn').disabled=false;$('fbtn').textContent='Kirim Lagi'}
 }
