@@ -43,6 +43,10 @@ a{color:#9A783A;font-weight:bold}
 .rt.on{border-color:#B99753;background:#F5EEDC;font-weight:bold}
 textarea{width:100%;padding:10px;border:1px solid #D8CCB5;border-radius:8px;font-size:15px;box-sizing:border-box;font-family:inherit;margin-top:6px}
 
+.sc{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:10px}
+.sc button{margin:0;padding:10px 0;width:auto;min-width:0;border:1px solid #DDD4C4;border-radius:8px;background:#FFFEFB;color:#38342B;font-size:14px;cursor:pointer}
+.sc button.on{background:#B99753;border-color:#B99753;color:#fff;font-weight:bold}
+.scl{display:flex;justify-content:space-between;font-size:12px;margin-top:4px}
 </style></head><body><div class="w" id="app">Memuat...</div>
 <script src="config.js"></script>
 <script>
@@ -825,18 +829,17 @@ function rphResDraw(full){
 }
 
 /* ===== FEEDBACK ===== */
-const RATE=[['Kurang','😞'],['Cukup','😊'],['Baik','😛']];
 const FBQ=[
- {sec:'Materi Pelatihan',note:'Berikan respon sesuai dengan pemahaman kamu ketika melihat slide PPT dari trainer yaa'},
- {t:'Apakah materi pelatihan tersaji dengan jelas dan mudah dipahami?',type:'rt'},
- {t:'Menurut kamu adakah materi yang dirasa masih kurang dan perlu ditambahkan?',type:'t'},
- {t:'Apakah studi kasus yang diberikan sudah mencakup kasus yang kamu inginkan?',type:'rt'},
- {sec:'Evaluasi Fasilitator',note:'Berikan respon sebenarnya yang dilihat yaa..'},
- {t:'Fasilitator menjelaskan materi dengan jelas?',type:'rt'},
- {t:'Fasilitator memberikan kesempatan bertanya dan berdiskusi?',type:'rt'},
- {t:'Fasilitator mampu menciptakan suasana belajar yang menyenangkan?',type:'rt'},
- {sec:'Saran dan Pengembangan'},
- {t:'Apakah ada saran dari kamu untuk meningkatkan training SOP & Service Excellence berikutnya?',type:'t',ph:'Feel free jika ada masukan, tidak dimasukkan ke hati kok dan ini murni untuk peningkatan program training ke depannya 😗'}
+ {sec:'Module Feedback'},
+ {t:'Seberapa mudah materi yang dipelajari dalam pelatihan?',type:'n',lo:'Sangat Sulit',hi:'Sangat Mudah'},
+ {t:'Bagaimana pendapat anda mengenai tampilan modul dalam mempermudah memahami materi ?',type:'n',lo:'Sangat Kurang',hi:'Sangat Baik'},
+ {t:'Seberapa relevan materi dengan posisi Anda?',type:'n',lo:'Tidak relevan',hi:'Sangat relevan'},
+ {t:'Sebutkan topik yang kamu inginkan, namun belum ada di dalam modul ini (jawaban bisa lebih dari satu) ?',type:'t'},
+ {sec:'Facilitator/Trainer Feedback'},
+ {t:'Bagaimana pendapat Anda mengenai cara pemahaman dan penyampaian materi dari Trainer selama training ?',type:'n',lo:'Sangat Kurang',hi:'Sangat Baik'},
+ {t:'Bagaimana pendapat Anda mengenai jawaban pertanyaan Trainer selama training ?',type:'n',lo:'Kurang memuaskan',hi:'Sangat memuaskan'},
+ {t:'Bagaimana pendapat Anda mengenai cara berkomunikasi dan berinteraksi Trainer pada saat training?',type:'n',lo:'Sangat Kurang',hi:'Sangat Baik'},
+ {t:'Saran untuk Trainer ke depannya (Focus kepada kemampuan trainer dan pembawaan trainer)',type:'t'}
 ];
 let FR={},FB_SID='';
 function feedback(){FR={};FB_SID=newId();withPeople(fbForm)}
@@ -849,9 +852,9 @@ function fbForm(){
  FBQ.forEach((x,k)=>{
   if(x.sec){h+=`<div class="c hero"><h1>${x.sec}</h1>${x.note||''}</div>`;n=0;return}
   n++;
-  h+=`<div class="c q" id="fq${k}"><b>${n}. ${esc(x.t)}</b>`;
-  if(x.type.includes('r'))h+=`<div class="rate">`+RATE.map(r=>`<div class="rt" onclick="rate(${k},'${r[0]}')">${r[1]}<small>${r[0]}</small></div>`).join('')+`</div>`;
-  if(x.type.includes('t'))h+=`<textarea id="ft${k}" rows="3" placeholder="${esc(x.ph||(x.type==='rt'?'Tambahkan masukan yang kamu nilai yaa':'Tulis jawaban Anda (opsional)'))}"></textarea>`;
+  h+=`<div class="c q" id="fq${k}"><b>${n}. ${esc(x.t)} *</b>`;
+  if(x.type==='n')h+=`<div class="sc">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" onclick="rate(${k},${v})">${v}</button>`).join('')}</div><div class="scl"><span>${x.lo}</span><span>${x.hi}</span></div>`;
+  else h+=`<textarea id="ft${k}" rows="3" placeholder="Jawaban Anda"></textarea>`;
   h+=`</div>`;
  });
  h+=`<div class="err" id="err"></div><button class="g" onclick="onboardMenu()">Kembali</button><button id="fbtn" onclick="sendFb()">Kirim Feedback</button>`;
@@ -860,7 +863,7 @@ function fbForm(){
 }
 function rate(k,v){
  FR[k]=v;
- document.querySelectorAll('#fq'+k+' .rt').forEach((el,i)=>el.classList.toggle('on',RATE[i][0]===v));
+ document.querySelectorAll('#fq'+k+' .sc button').forEach((el,i)=>el.classList.toggle('on',i+1===v));
  $('fq'+k).classList.remove('miss');
 }
 async function sendFb(){
@@ -870,10 +873,11 @@ async function sendFb(){
  let miss=false;const vals=[];
  FBQ.forEach((x,k)=>{
   if(!x.t)return;
-  if(x.type.includes('r')){if(!FR[k]){miss=true;$('fq'+k).classList.add('miss')}vals.push(FR[k]||'')}
-  if(x.type.includes('t'))vals.push($('ft'+k).value.trim());
+  const v=x.type==='n'?FR[k]||'':$('ft'+k).value.trim();
+  if(v===''){miss=true;$('fq'+k).classList.add('miss')}else $('fq'+k).classList.remove('miss');
+  vals.push(v);
  });
- if(miss){$('err').textContent='Masih ada penilaian yang belum dipilih.';return}
+ if(miss){$('err').textContent='Masih ada pertanyaan yang belum diisi.';return}
  $('fbtn').disabled=true;$('err').textContent='Mengirim...';
  try{
   await api('submitFeedback',{sid:FB_SID,email:email,name:name,batch:batch,vals:vals});
