@@ -171,6 +171,7 @@ function onboardMenu(){
  <div class="card" onclick="pick(1)">2. ${TITLES[1]}${badge(d1)}</div>
  <div class="card" onclick="pick(2)">3. ${TITLES[2]}${badge(d2)}</div>
  <div class="card" onclick="feedback()">4. Evaluasi Onboard & Feedback Training</div>
+ <div class="card" onclick="fbAnalisis()">5. Analisis Feedback (khusus Trainer)</div>
  <a href="https://s.id/BukuOJTPandaiEmas" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">5. Handbook OJT Gold Advisor</div></a>
  <a href="https://docs.google.com/document/d/1YxjmhE2z7wyZViM8fpuqWZ_LNj8DEg8N7YI1v-LMZps/edit?usp=sharing" target="_blank" rel="noopener" style="text-decoration:none"><div class="card">6. Handbook OJT Branch Manager</div></a>
  <div class="card" onclick="roleplay()">7. Form Penilaian Roleplay <small style="font-weight:normal">(khusus trainer / penilai)</small></div>
@@ -842,13 +843,12 @@ const FBQ=[
  {t:'Saran untuk Trainer ke depannya (Focus kepada kemampuan trainer dan pembawaan trainer)',type:'t'}
 ];
 let FR={},FB_SID='';
-function feedback(){FR={};FB_SID=newId();withPeople(fbForm)}
+function feedback(){FR={};FB_SID=newId();$('app').innerHTML='<div class="c">Memuat...</div>';fetchPeople().then(fbForm).catch(e=>{$('app').innerHTML=errBox(e.message,'onboardMenu()')})}
 function fbForm(){
- let n=0;const L=Object.assign(lastId(),ID.name?ID:{});
+ let n=0;
  let h=`<div class="c hero"><h1>Evaluasi Onboard & Feedback Training</h1>Feel free jika ada masukan, tidak dimasukkan ke hati kok. Ini murni untuk peningkatan program training ke depannya 😗</div>
- <div class="c"><label class="l">Email Address *</label><input id="fe" type="email" placeholder="email@contoh.com" value="${esc(L.email||'')}">
- <label class="l">Nama Lengkap *</label>${sel('fn',FP.people.map(p=>p.name),'Pilih nama',L.name)}
- <label class="l">Batch *</label>${sel('fb',FP.batches,'Pilih batch',L.batch)}</div>`;
+ <div class="c">Feedback ini <b>anonim</b>: nama dan email tidak dikirim.</div>`;
+ if(FP.batches.length>1)h+=`<div class="c"><label class="l">Batch *</label>${sel('fb',FP.batches,'Pilih batch')}</div>`;
  FBQ.forEach((x,k)=>{
   if(x.sec){h+=`<div class="c hero"><h1>${x.sec}</h1>${x.note||''}</div>`;n=0;return}
   n++;
@@ -859,7 +859,6 @@ function fbForm(){
  });
  h+=`<div class="err" id="err"></div><button class="g" onclick="onboardMenu()">Kembali</button><button id="fbtn" onclick="sendFb()">Kirim Feedback</button>`;
  $('app').innerHTML=h;window.scrollTo(0,0);
- $('fn').onchange=()=>{const p=FP.people.find(x=>x.name===$('fn').value);if(p&&p.batch)$('fb').value=p.batch};
 }
 function rate(k,v){
  FR[k]=v;
@@ -867,9 +866,8 @@ function rate(k,v){
  $('fq'+k).classList.remove('miss');
 }
 async function sendFb(){
- const email=$('fe').value.trim(),name=$('fn').value,batch=$('fb').value;
- if(!/^\S+@\S+\.\S+$/.test(email)){$('err').textContent='Email tidak valid.';return}
- if(!name||!batch){$('err').textContent='Lengkapi nama dan batch.';return}
+ const batch=$('fb')?$('fb').value:'';
+ if($('fb')&&!batch){$('err').textContent='Pilih batch.';return}
  let miss=false;const vals=[];
  FBQ.forEach((x,k)=>{
   if(!x.t)return;
@@ -880,10 +878,27 @@ async function sendFb(){
  if(miss){$('err').textContent='Masih ada pertanyaan yang belum diisi.';return}
  $('fbtn').disabled=true;$('err').textContent='Mengirim...';
  try{
-  await api('submitFeedback',{sid:FB_SID,email:email,name:name,batch:batch,vals:vals});
+  await api('submitFeedback',{sid:FB_SID,batch:batch,vals:vals});
   $('app').innerHTML=`<div class="c"><h1>Terima kasih 🙏</h1>Feedback Anda sudah tersimpan dan akan dipakai untuk meningkatkan training berikutnya.<br><br><button onclick="onboardMenu()">Kembali ke Awal</button></div>`;
   window.scrollTo(0,0);
  }catch(e){$('err').textContent=e.message;$('fbtn').disabled=false;$('fbtn').textContent='Kirim Lagi'}
+}
+let FBA=null;
+function fbAnalisis(){
+ $('app').innerHTML=`<div class="c"><h1>Analisis Feedback</h1><label class="l">PIN Trainer</label><input id="fp" type="password"><div class="err" id="err"></div></div><button class="g" onclick="onboardMenu()">Kembali</button><button onclick="fbLoad()">Lihat Hasil</button>`;
+}
+async function fbLoad(){
+ $('err').textContent='Memuat...';
+ try{FBA=await api('getFbAnalysis',$('fp').value);fbShow('baru')}catch(e){$('err').textContent=e.message}
+}
+function fbShow(v){
+ const max=v==='baru'?10:3;
+ let h=`<div class="c hero"><h1>Analisis Feedback: versi ${v==='baru'?'terbaru':'lama'}</h1>${v==='baru'?'Skala 1–10':'Kurang = 1, Cukup = 2, Baik = 3'}</div><button onclick="fbShow('baru')">Versi Terbaru</button><button class="g" onclick="fbShow('lama')">Versi Lama</button>`;
+ if(!FBA[v].length)h+='<div class="c">Belum ada data.</div>';
+ FBA[v].forEach(x=>{
+  h+=`<div class="c"><h1>${esc(x.batch)}</h1>${x.n} respons<br><b>Modul: ${x.modul} / ${max}</b><br><b>Fasilitator/Trainer: ${x.trainer} / ${max}</b><ul>${x.soal.map(q=>`<li>${esc(q.q)}: <b>${q.nilai}</b></li>`).join('')}</ul>${x.masukan.map(m=>`<p><b>${esc(m.q)}</b></p><ul>${m.isi.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`).join('')}</div>`;
+ });
+ $('app').innerHTML=h+`<button class="g" onclick="onboardMenu()">Kembali</button>`;window.scrollTo(0,0);
 }
 window.addEventListener('beforeunload',e=>{if(SENDING){e.preventDefault();e.returnValue=''}});
 landing();
